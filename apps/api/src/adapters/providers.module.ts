@@ -1,0 +1,107 @@
+import { Global, Module } from '@nestjs/common';
+import { AdminJwt } from '@/adapters/auth/admin-jwt';
+import { SupabaseIdentity } from '@/adapters/auth/supabase';
+import { Admins } from '@/adapters/database/postgres/admin.repository';
+import { connect } from '@/adapters/database/postgres/connection';
+import { Products } from '@/adapters/database/postgres/products.repository';
+import { Accounts, Assets, Catalog, Orders } from '@/adapters/database/postgres/repositories';
+import { DemoIdentity, MemoryStorage } from '@/adapters/demo';
+import { LocalStorage } from '@/adapters/storage/local';
+import { SupabaseStorage } from '@/adapters/storage/supabase';
+import { SETTINGS, type Settings } from '@/config/environment';
+import { AdminRepository, AdminTokens } from '@/modules/admin/admin.ports';
+import { ProductRepository } from '@/modules/catalog/products.port';
+import {
+  AccountRepository,
+  AssetRepository,
+  CatalogRepository,
+  IdentityProvider,
+  ObjectStorage,
+  OrderRepository,
+} from '@/modules/ports';
+
+const DRIVER = Symbol('managed database');
+async function database({ db }: Settings) {
+  const connection =
+    db.DATABASE_PROVIDER === 'embedded'
+      ? await (await import('@/adapters/database/postgres/embedded.js')).embedded()
+      : connect(db);
+  try {
+    await connection.rows('select id from commerce.products limit 1');
+  } catch {
+    await connection.onModuleDestroy();
+    throw new Error('Database unavailable. Check connection, grants and migrations.');
+  }
+  return Object.assign(connection, {
+    products: new Products(connection),
+    admins: new Admins(connection),
+    accounts: new Accounts(connection),
+    catalog: new Catalog(connection),
+    assets: new Assets(connection),
+    orders: new Orders(connection),
+  });
+}
+type Repositories = Awaited<ReturnType<typeof database>>;
+export function adminProvider({ admin }: Settings) {
+  switch (admin.ADMIN_AUTH_PROVIDER) {
+    case 'custom-jwt':
+      return new AdminJwt(admin.ADMIN_JWT_SECRET);
+  }
+}
+export function authProvider({ identity }: Settings) {
+  switch (identity.AUTH_PROVIDER) {
+    case 'supabase':
+      return new SupabaseIdentity(identity.SUPABASE_URL, identity.SUPABASE_PUBLISHABLE_KEY);
+    case 'demo':
+      return new DemoIdentity();
+  }
+}
+export function storageProvider({ files }: Settings) {
+  switch (files.STORAGE_PROVIDER) {
+    case 'supabase':
+      return new SupabaseStorage(
+        files.SUPABASE_URL,
+        files.SUPABASE_SECRET_KEY,
+        files.SUPABASE_STORAGE_BUCKET,
+      );
+    case 'memory':
+      return new MemoryStorage();
+    case 'local':
+      return new LocalStorage(files.LOCAL_STORAGE_PATH);
+  }
+}
+@Global()
+@Module({})
+// biome-ignore lint/complexity/noStaticOnlyClass: NestJS dynamic module
+export class ProvidersModule {
+  static register(settings: Settings) {
+    return {
+      module: ProvidersModule,
+      providers: [
+        { provide: SETTINGS, useValue: settings },
+        { provide: DRIVER, useFactory: database, inject: [SETTINGS] },
+        { provide: AdminTokens, useFactory: adminProvider, inject: [SETTINGS] },
+        { provide: AdminRepository, useFactory: (db: Repositories) => db.admins, inject: [DRIVER] },
+        { provide: IdentityProvider, useFactory: authProvider, inject: [SETTINGS] },
+        { provide: ObjectStorage, useFactory: storageProvider, inject: [SETTINGS] },
+        { provide: AccountRepository, useFactory: (db: Repositories) => db.accounts, inject: [DRIVER] },
+        { provide: AssetRepository, useFactory: (db: Repositories) => db.assets, inject: [DRIVER] },
+        { provide: ProductRepository, useFactory: (db: Repositories) => db.products, inject: [DRIVER] },
+        { provide: CatalogRepository, useFactory: (db: Repositories) => db.catalog, inject: [DRIVER] },
+        { provide: OrderRepository, useFactory: (db: Repositories) => db.orders, inject: [DRIVER] },
+      ],
+      exports: [
+        ProductRepository,
+        AdminTokens,
+        AdminRepository,
+        SETTINGS,
+        IdentityProvider,
+        ObjectStorage,
+        AccountRepository,
+        AssetRepository,
+        CatalogRepository,
+        OrderRepository,
+      ],
+    };
+  }
+}

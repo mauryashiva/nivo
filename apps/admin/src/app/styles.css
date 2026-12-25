@@ -1,0 +1,97 @@
+@import "./access.css";
+@import "./workspace.css";
+@import "./header.css";
+@import "./products.css";
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(6px, 1.5vw, 24px);
+}
+.metrics div {
+  display: grid;
+  gap: 10px;
+  padding: clamp(10px, 2vw, 26px);
+  align-content: space-between;
+  font-size: clamp(12px, 1.2vw, 16px);
+  font-weight: 650;
+}
+.metrics svg {
+  color: var(--accent);
+}
+.metrics b {
+  font-size: 1.65rem;
+}
+.toolbar,
+.group-product summary,
+.variant {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px clamp(12px, 2vw, 24px);
+}
+.toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.toolbar label {
+  position: relative;
+  width: min(100%, 430px);
+}
+.toolbar input {
+  padding-left: 42px;
+}
+.toolbar svg {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+}
+.group-product summary,
+.variant {
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.group-product summary:hover,
+.group-product[open] summary {
+  background: var(--soft);
+}
+.group-product summary:after {
+  content: "+";
+  font-size: 1.4rem;
+}
+.group-product[open] summary:after {
+  content: "−";
+}
+.variant {
+  display: grid;
+  grid-template-columns: 1fr auto auto 44px;
+  cursor: auto;
+  font-size: 0.9rem;
+}
+.variant span {
+  font-weight: 700;
+  min-width: 64px;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .group-product summary {
+    gap: 8px;
+    font-size: 0.8rem;
+  }
+  .group-product h3 {
+    font-size: 0.92rem;
+  }
+  .variant {
+    gap: 6px;
+    grid-template-columns: 1fr auto 44px;
+  }
+  .variant div {
+    grid-column: span 3;
+  }
+  header .brand {
+    font-size: 1.45rem;
+  }
+  header .btn {
+    padding: 8px;
+    font-size: 13px;
+  }
+}

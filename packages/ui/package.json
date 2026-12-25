@@ -1,0 +1,18 @@
+{
+  "name": "@nivo/ui",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nivo/api-client": "workspace:*",
+    "@nivo/types": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "1.96.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0"
+  },
+  "exports": "./src/index.ts"
+}

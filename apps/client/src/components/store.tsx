@@ -1,0 +1,478 @@
+'use client';
+import { catalogApi, friendlyError, ordersApi } from '@nivo/api-client';
+import type { Order, Product } from '@nivo/types';
+import { Appearance, Brand, Button, Dialog, Login, money, Photo, useAccount } from '@nivo/ui';
+import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { Hero } from '@/components/home/hero';
+import { Header } from '@/components/layout/header';
+import { Card, Categories, Details } from '@/components/product/products';
+import { browse } from '@/lib/shop';
+import type { Line, Panel, Shopping, StoreProps } from '@/types/store';
+
+const titles = {
+  account: 'Your account',
+  categories: 'All categories',
+  bag: 'Shopping bag',
+  wishlist: 'Wishlist',
+  location: 'Delivery postcode',
+  checkout: 'Checkout',
+  receipt: 'Order placed',
+};
+const initial: Shopping = { bag: [], saved: [], pin: '' };
+
+export function Store({ catalog, product, filter, variant }: StoreProps) {
+  const router = useRouter();
+  const { session, setUser, error: authError, logout } = useAccount();
+  const [panel, open] = useState<Panel | null>(null);
+  const [shop, setShop] = useState(initial);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [receipt, setReceipt] = useState<Order>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const orderKey = useRef('');
+  const [direct, buyDirect] = useState<Line>();
+  useEffect(() => {
+    if (!catalog.version || panel) return;
+    let live = true;
+    async function check() {
+      if (document.hidden) return;
+      try {
+        const data = await catalogApi.version();
+        if (live && data.version !== catalog.version) router.refresh();
+      } catch {
+        /* Keep the current page during brief outages. */
+      }
+    }
+    const timer = setInterval(check, 30000);
+    window.addEventListener('focus', check);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [catalog.version, panel, router]);
+  const { bag, saved, pin } = shop;
+  const { products, categories, total } = catalog;
+  const category = categories.find((c) => c.id === (product?.category ?? filter.category));
+  const home = !product && !Object.values(filter).some(Boolean);
+  const page = Number(filter.page) || 1;
+  const subtotal = bag.reduce((sum, x) => sum + x.quantity * x.variant.price, 0);
+  useEffect(() => {
+    try {
+      const value = localStorage.getItem('shopping');
+      if (value) setShop(JSON.parse(value));
+    } catch {
+      localStorage.removeItem('shopping');
+    }
+  }, []);
+  useEffect(() => {
+    setError('');
+    if (panel === 'account' && session?.user) {
+      const current = session.user;
+      let canceled = false;
+      ordersApi
+        .history()
+        .then((rows) => {
+          if (!canceled && current) setOrders(rows);
+        })
+        .catch((e) => {
+          if (!canceled) setError(friendlyError(e));
+        });
+      return () => {
+        canceled = true;
+      };
+    }
+  }, [panel, session]);
+  function update(changes: Partial<Shopping>) {
+    const next = { ...shop, ...changes };
+    setShop(next);
+    localStorage.setItem('shopping', JSON.stringify(next));
+    orderKey.current = '';
+  }
+  function favorite(p: Product) {
+    const included = saved.some((x) => x.id === p.id);
+    const v = p.variants[0];
+    return {
+      saved: included,
+      save: () => {
+        if (v)
+          update({
+            saved: included
+              ? saved.filter((x) => x.id !== p.id)
+              : [...saved, { id: p.id, image: v.image, name: p.name, price: v.price }],
+          });
+      },
+    };
+  }
+  function quantity(id: string, n: number) {
+    update({
+      bag: bag
+        .map((x) => (x.variant.id === id ? { ...x, quantity: n } : x))
+        .filter((x) => x.quantity > 0),
+    });
+  }
+  async function checkout(address: string) {
+    if (!orderKey.current) orderKey.current = crypto.randomUUID();
+    setBusy(true);
+    setError('');
+    try {
+      const order = await ordersApi.create({
+        key: orderKey.current,
+        address,
+        items: (direct ? [direct] : bag).map(({ variant, quantity }) => ({
+          variantId: variant.id,
+          price: variant.price,
+          quantity,
+        })),
+      });
+      setReceipt(order);
+      if (!direct) update({ bag: [] });
+      buyDirect(undefined);
+      orderKey.current = '';
+      open('receipt');
+      router.refresh();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rows = products.filter((x) => x.id !== product?.id);
+  const heading = product
+    ? 'You may also like'
+    : home
+      ? 'Today’s deals'
+      : category?.name ||
+        (filter.q ? `Results for “${filter.q}”` : filter.deals ? 'Today’s deals' : 'All products');
+  return (
+    <>
+      <Header
+        categories={categories}
+        open={open}
+        query={filter.q ?? ''}
+        pin={pin}
+        count={bag.reduce((n, x) => n + x.quantity, 0)}
+        loggedIn={!!session?.user}
+      />
+      <main className="wrap store-main">
+        {home && (
+          <>
+            <Hero products={products} />
+            <section className="shelf">
+              <div className="section-heading">
+                <h2>Shop by category</h2>
+                <button type="button" onClick={() => open('categories')} className="link">
+                  View all <ArrowRight size={16} />
+                </button>
+              </div>
+              <Categories categories={categories.filter((c) => !c.parent).slice(0, 8)} />
+            </section>
+          </>
+        )}
+        {product && (
+          <Details
+            product={product}
+            variant={variant}
+            category={category}
+            {...favorite(product)}
+            buy={(v) => {
+              orderKey.current = '';
+              buyDirect({ productId: product.id, name: product.name, variant: v, quantity: 1 });
+              open('checkout');
+            }}
+            add={(v) => {
+              const line = bag.find((x) => x.variant.id === v.id);
+              if (line) quantity(v.id, Math.min(line.quantity + 1, v.stock, 99));
+              else
+                update({
+                  bag: [...bag, { productId: product.id, name: product.name, variant: v, quantity: 1 }],
+                });
+              open('bag');
+            }}
+          />
+        )}
+        <section className="shelf">
+          <div className="section-heading">
+            <h2>{heading}</h2>
+            {home ? (
+              <Link className="link" href="/?deals=yes">
+                View all <ArrowRight size={16} />
+              </Link>
+            ) : (
+              !product && (
+                <select
+                  className="sort"
+                  aria-label="Sort products"
+                  value={filter.sort ?? 'featured'}
+                  onChange={(e) => router.push(browse(filter, { sort: e.target.value }))}
+                >
+                  <option value="featured">Featured</option>
+                  <option value="low">Price · Low to high</option>
+                  <option value="high">Price · High to low</option>
+                </select>
+              )
+            )}
+          </div>
+          {!home && !product && (
+            <div className="flex gap-4 flex-wrap items-center mb-6">
+              <span className="muted">{total} products</span>
+              <button type="button" className="link" onClick={() => open('categories')}>
+                Categories
+              </button>
+              <Link href="/?all=1" className="link">
+                Clear filters
+              </Link>
+            </div>
+          )}
+          <div className="products">
+            {(product
+              ? rows.slice(0, 5)
+              : home
+                ? rows.filter((p) => p.variants.some((v) => v.price < v.mrp))
+                : rows
+            ).map((p) => (
+              <Card key={p.id} product={p} {...favorite(p)} />
+            ))}
+          </div>
+          {!rows.length && <p className="muted py-8">No matches. Try another search or category.</p>}
+          {total > 24 && !product && (
+            <div className="flex gap-4 justify-center">
+              {page > 1 && (
+                <Link className="link" href={browse(filter, { page: String(page - 1) })}>
+                  Previous
+                </Link>
+              )}
+              {total > page * 24 && (
+                <Link className="link" href={browse(filter, { page: String(page + 1) })}>
+                  Next
+                </Link>
+              )}
+            </div>
+          )}
+        </section>
+      </main>
+      <footer className="wrap flex items-center justify-between py-9 border-t border-line">
+        <Link href="/">
+          <Brand />
+        </Link>
+        <span className="muted">India · INR</span>
+        <Appearance />
+      </footer>
+      {panel && (
+        <Dialog
+          title={titles[panel]}
+          onClose={() => {
+            if (!busy) open(null);
+          }}
+        >
+          {panel === 'categories' && (
+            <div
+              onClickCapture={(e) => {
+                if ((e.target as Element).closest('a')) open(null);
+              }}
+            >
+              <Categories full categories={categories} />
+            </div>
+          )}
+          {panel === 'location' && (
+            <form
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                update({ pin: String(new FormData(e.currentTarget).get('pin')) });
+                open(null);
+              }}
+            >
+              <label>
+                Indian PIN code
+                <input
+                  name="pin"
+                  required
+                  pattern="[1-9][0-9]{5}"
+                  inputMode="numeric"
+                  defaultValue={pin}
+                />
+              </label>
+              <Button type="submit">Save postcode</Button>
+            </form>
+          )}
+          {panel === 'wishlist' && (
+            <>
+              {saved.length === 0 && (
+                <p className="muted">Tap the heart on any product to save it here.</p>
+              )}
+              {saved.map((p) => (
+                <div className="line" key={p.id}>
+                  <Photo src={p.image} />
+                  <Link className="flex-1" href={`/products/${p.id}`} onClick={() => open(null)}>
+                    {p.name}
+                    <br />
+                    {money(p.price)}
+                  </Link>
+                  <button
+                    type="button"
+                    className="icon"
+                    aria-label="Remove"
+                    onClick={() => update({ saved: saved.filter((x) => x.id !== p.id) })}
+                  >
+                    <Trash2 size={18} />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          {panel === 'bag' &&
+            (!bag.length ? (
+              <p className="muted">Your bag is empty.</p>
+            ) : (
+              <>
+                {bag.map(({ variant: v, quantity: n, name, productId }) => (
+                  <div className="line" key={v.id}>
+                    <Photo src={v.image} />
+                    <div className="flex-1">
+                      <Link
+                        className="font-bold"
+                        href={`/products/${productId}?variant=${v.id}`}
+                        onClick={() => open(null)}
+                      >
+                        {name}
+                      </Link>
+                      <div className="muted">{Object.values(v.options).join(' · ')}</div>
+                      <div className="flex items-center flex-wrap">
+                        <button
+                          type="button"
+                          className="icon"
+                          aria-label="Decrease quantity"
+                          onClick={() => quantity(v.id, n - 1)}
+                        >
+                          {n === 1 ? <Trash2 size={16} /> : <Minus size={16} />}
+                        </button>
+                        {n}
+                        <button
+                          type="button"
+                          className="icon"
+                          aria-label="Increase quantity"
+                          disabled={n >= Math.min(99, v.stock)}
+                          onClick={() => quantity(v.id, n + 1)}
+                        >
+                          <Plus size={16} />
+                        </button>
+                        <b className="ml-auto">{money(v.price * n)}</b>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <Button
+                  className="w-full mt-5"
+                  onClick={() => {
+                    if (direct) orderKey.current = '';
+                    buyDirect(undefined);
+                    open('checkout');
+                  }}
+                >
+                  Checkout · {money(subtotal)}
+                </Button>
+              </>
+            ))}
+          {(panel === 'account' || panel === 'checkout') && (
+            <>
+              {panel === 'checkout' && direct && (
+                <div className="line">
+                  <Photo src={direct.variant.image} />
+                  <div>
+                    <b>{direct.name}</b>
+                    <p>{Object.values(direct.variant.options).join(' · ')}</p>
+                    <strong>{money(direct.variant.price)}</strong>
+                  </div>
+                </div>
+              )}
+              {authError && <p role="alert">{authError}</p>}
+              {!session && !authError && <p>Loading…</p>}
+              {session && !session.user && <Login demo={session.demo} onLogin={setUser} />}
+              {panel === 'account' && (
+                <div className="flex items-center justify-between py-2 md:hidden">
+                  <button type="button" className="link" onClick={() => open('location')}>
+                    {pin || 'Set postcode'}
+                  </button>
+                  <Appearance />
+                </div>
+              )}
+              {session?.user &&
+                (panel === 'account' ? (
+                  <>
+                    <p>{session.user.email}</p>
+                    <div className="my-6">
+                      <h3>Recent orders</h3>
+                      {orders.length ? (
+                        orders.map((o) => (
+                          <div className="line justify-between" key={o.id}>
+                            <span>
+                              #{o.id.slice(0, 8)} · {new Date(o.created).toLocaleDateString('en-IN')}
+                            </span>
+                            <b>{money(o.total)}</b>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="muted">No orders yet.</p>
+                      )}
+                    </div>
+                    <Button
+                      className="ghost"
+                      onClick={async () => {
+                        await logout();
+                        setOrders([]);
+                      }}
+                    >
+                      Sign out
+                    </Button>
+                  </>
+                ) : (
+                  <form
+                    className="grid gap-4"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void checkout(String(new FormData(e.currentTarget).get('address')));
+                    }}
+                  >
+                    <label>
+                      Full delivery address with PIN code
+                      <textarea
+                        name="address"
+                        autoComplete="street-address"
+                        rows={4}
+                        minLength={12}
+                        maxLength={500}
+                        defaultValue={pin}
+                        required
+                      />
+                    </label>
+                    <p className="muted">
+                      Cash on delivery
+                      {session.demo ? ' · Demo order only. No delivery will be made.' : ''}
+                    </p>
+                    <Button type="submit" disabled={busy}>
+                      Place order · {money(subtotal)}
+                    </Button>
+                  </form>
+                ))}
+            </>
+          )}
+          {panel === 'receipt' && receipt && (
+            <div className="text-center grid justify-items-center gap-4">
+              <CheckCircle2 size={52} className="text-positive" />
+              <h3>Thanks for your order!</h3>
+              <p>
+                #{receipt.id.slice(0, 8)} · {money(receipt.total)}
+              </p>
+              <Button onClick={() => open(null)}>Continue shopping</Button>
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </Dialog>
+      )}
+    </>
+  );
+}

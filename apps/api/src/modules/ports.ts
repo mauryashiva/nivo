@@ -1,0 +1,41 @@
+import type {
+  Adjustment,
+  Asset,
+  Catalog,
+  CatalogQuery,
+  Credentials,
+  Order,
+  OrderRequest,
+  Product,
+  User,
+} from '@nivo/types';
+export type Identity = { issuer: string; subject: string; email: string };
+export abstract class IdentityProvider {
+  abstract signIn(input: Credentials): Promise<Identity>;
+  abstract register(input: Credentials): Promise<void>;
+}
+export abstract class ObjectStorage {
+  abstract put(key: string, bytes: Buffer, mime: string): Promise<void>;
+  abstract get(key: string): Promise<Buffer>;
+  abstract delete(key: string): Promise<void>;
+}
+export abstract class AccountRepository {
+  abstract issue(identity: Identity, hash: string, expires: Date): Promise<User>;
+  abstract find(hash: string): Promise<User | null>;
+  abstract revoke(hash: string): Promise<void>;
+}
+export abstract class AssetRepository {
+  abstract add(asset: Asset): Promise<void>;
+  abstract find(id: string, admin?: boolean): Promise<Asset | null>;
+  abstract remove(id: string): Promise<void>;
+}
+export abstract class CatalogRepository {
+  abstract version(): Promise<string>;
+  abstract list(filter: CatalogQuery): Promise<Catalog>;
+  abstract product(id: string): Promise<Product | null>;
+  abstract adjust(id: string, adjustment: Adjustment): Promise<void>;
+}
+export abstract class OrderRepository {
+  abstract place(userId: string, order: OrderRequest): Promise<Order>;
+  abstract history(userId: string): Promise<Order[]>;
+}

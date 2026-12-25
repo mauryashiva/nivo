@@ -1,0 +1,199 @@
+import { randomUUID } from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
+import type { Adjustment, Asset, CatalogQuery, Order, OrderRequest, Product, User } from '@nivo/types';
+import { variantScope } from '@nivo/types';
+import type { Database } from '@/adapters/database/postgres/connection';
+import { changed, expireMedia, productProjection } from '@/adapters/database/postgres/product-queries';
+import { AssetInUse, InventoryConflict, StaleVariant } from '@/common/errors';
+import type {
+  AccountRepository,
+  AssetRepository,
+  CatalogRepository,
+  Identity,
+  OrderRepository,
+} from '@/modules/ports';
+
+export class Accounts implements AccountRepository {
+  constructor(private readonly db: Database) {}
+  issue(identity: Identity, hash: string, expires: Date) {
+    return this.db.transaction(async (tx) => {
+      const { issuer, subject, email } = identity;
+      await tx.rows('select pg_advisory_xact_lock(hashtext($1))', [`${issuer}:${subject}`]);
+      let [user] = await tx.rows<User>(
+        `select a.* from commerce.accounts a join commerce.identities i on i.account_id=a.id where i.issuer=$1 and i.subject=$2`,
+        [issuer, subject],
+      );
+      if (!user) {
+        user = { id: randomUUID(), email, role: 'customer' };
+        await tx.rows('insert into commerce.accounts(id,email) values($1,$2)', [user.id, email]);
+        await tx.rows('insert into commerce.identities values($1,$2,$3)', [issuer, subject, user.id]);
+      }
+      await tx.rows('delete from commerce.sessions where expires<=now()');
+      await tx.rows('insert into commerce.sessions values($1,$2,$3)', [
+        hash,
+        user.id,
+        expires.toISOString(),
+      ]);
+      return user;
+    });
+  }
+  async find(hash: string) {
+    return (
+      (
+        await this.db.rows<User>(
+          'select a.* from commerce.accounts a join commerce.sessions s on s.account_id=a.id where s.hash=$1 and s.expires>now()',
+          [hash],
+        )
+      )[0] ?? null
+    );
+  }
+  async revoke(hash: string) {
+    await this.db.rows('delete from commerce.sessions where hash=$1', [hash]);
+  }
+}
+export class Assets implements AssetRepository {
+  constructor(private readonly db: Database) {}
+  async add(a: Asset) {
+    await this.db.rows(
+      a.kind === 'product'
+        ? "with uploaded as (insert into commerce.assets(id,admin_owner,kind,mime,size) values($1,$2,$3,$4,$5) returning id) insert into commerce.media_expiry select id,now()+interval '24 hours' from uploaded"
+        : 'insert into commerce.assets(id,owner,kind,mime,size) values($1,$2,$3,$4,$5)',
+      [a.id, a.owner, a.kind, a.mime, a.size],
+    );
+  }
+  async find(id: string, admin = false) {
+    return (
+      (
+        await this.db.rows<Asset>(
+          "select id,coalesce(owner,admin_owner) as owner,kind,mime,size from commerce.assets where id=$1 and (kind<>'product' or $2 or exists(select from commerce.variants v join commerce.products p on p.id=v.product where v.asset=$1 and p.status='active') or exists(select from commerce.product_media m join commerce.products p on p.id=m.product where m.asset=$1 and not m.draft and p.status='active'))",
+          [id, admin],
+        )
+      )[0] ?? null
+    );
+  }
+  async remove(id: string) {
+    try {
+      await this.db.rows('delete from commerce.assets where id=$1', [id]);
+    } catch (error) {
+      if ((error as { code?: string }).code === '23503') throw new AssetInUse();
+      throw error;
+    }
+  }
+}
+
+export class Catalog implements CatalogRepository {
+  constructor(private readonly db: Database) {}
+  async list(f: CatalogQuery) {
+    const filters = `with recursive tree as (select id from commerce.categories where id=$1 union select c.id from commerce.categories c join tree t on c.parent=t.id)
+ select p.id,min(v.price) as price from commerce.products p join commerce.variants v on v.product=p.id
+ where p.status='active' and ($1::text is null or p.category in (select id from tree))
+ and strpos(lower(p.brand||' '||p.name||' '||p.category||' '||v.sku),lower($2))>0
+ and ($3::boolean=false or v.price<v.mrp) group by p.id`;
+    const values = [f.category ?? null, f.q, !!f.deals];
+    const order = { low: 'matches.price asc', high: 'matches.price desc', featured: 'p.position' }[
+      f.sort
+    ];
+    const [categories, products, counts, version] = await Promise.all([
+      this.db.rows<import('@nivo/types').Category>(
+        'select id,name,image,parent from commerce.categories order by position',
+      ),
+      this.db.rows<Product>(
+        `${productProjection} join (${filters}) matches on p.id=matches.id group by p.id,matches.price order by ${order},p.id limit $4 offset $5`,
+        [...values, f.limit, (f.page - 1) * f.limit],
+      ),
+      this.db.rows<{ total: number }>(`select count(*)::int as total from (${filters}) matched`, values),
+      this.db.rows<{ version: string }>('select version::text from commerce.catalog_version'),
+    ]);
+    return { categories, products, version: version[0]?.version, total: counts[0]?.total ?? 0 };
+  }
+  async product(id: string) {
+    return (
+      (
+        await this.db.rows<Product>(
+          `${productProjection} where p.id=$1 and p.status='active' group by p.id`,
+          [id],
+        )
+      )[0] ?? null
+    );
+  }
+  async version() {
+    return (
+      (await this.db.rows<{ version: string }>('select version::text from commerce.catalog_version'))[0]
+        ?.version ?? ''
+    );
+  }
+  async adjust(id: string, a: Adjustment) {
+    return this.db.transaction(async (tx) => {
+      const [product] = await tx.rows<{ id: string; draft: boolean }>(
+        "select p.id,p.draft is not null draft from commerce.products p join commerce.variants v on v.product=p.id where v.id=$1 and p.status='active' for update of p",
+        [id],
+      );
+      if (!product) throw new StaleVariant();
+      if (product.draft)
+        throw new ConflictException('Publish or discard this product’s draft before a quick edit.');
+      if (a.fileId) await expireMedia(tx, product.id);
+      const { stock, price, mrp, image } = a.previous;
+      const result = await tx.rows(
+        `update commerce.variants set price=$2,mrp=$3,stock=$4,asset=coalesce($5::uuid,asset)
+       where id=$1 and ($5::uuid is null or exists(select 1 from commerce.assets where id=$5 and kind='product'))
+       and stock=$6 and price=$7 and mrp=$8 and coalesce('/api/files/'||asset::text,image)=$9 returning id`,
+        [id, a.price, a.mrp, a.stock, a.fileId ?? null, stock, price, mrp, image],
+      );
+      if (!result.length) throw new StaleVariant();
+      if (a.fileId) {
+        const scope = variantScope(id);
+        await tx.rows(
+          `with first as (select min(position) as position from commerce.product_media where product=$1 and not draft and scope=$2)
+   update commerce.product_media set asset=$3,art=null where product=$1 and not draft and position=(select position from first)`,
+          [product.id, scope, a.fileId],
+        );
+        await tx.rows(
+          `insert into commerce.product_media(product,draft,position,scope,alt,asset)
+   select $1,false,max(position)+1,$2,'',$3 from commerce.product_media where product=$1 and not draft having count(*)>0 and count(*) filter(where scope=$2)=0`,
+          [product.id, scope, a.fileId],
+        );
+      }
+      await tx.rows('update commerce.products set revision=revision+1 where id=$1', [product.id]);
+      await changed(tx);
+    });
+  }
+}
+
+const receipt = `id,total::float8 as total,created::text as created,items`;
+export class Orders implements OrderRepository {
+  constructor(private readonly db: Database) {}
+  place(userId: string, order: OrderRequest) {
+    return this.db.transaction(async (tx) => {
+      const { key, items, address } = order;
+      await tx.rows('select pg_advisory_xact_lock(hashtext($1))', [userId + key]);
+      const [existing] = await tx.rows<Order>(
+        `select ${receipt} from commerce.orders where account_id=$1 and request_key=$2`,
+        [userId, key],
+      );
+      if (existing) return existing;
+      let total = 0;
+      // Lock variants in a stable order. A failed line rolls the entire order back.
+      for (const item of [...items].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
+        const [row] = await tx.rows<{ price: number }>(
+          "update commerce.variants v set stock=stock-$2 where id=$1 and stock>=$2 and price=$3 and exists(select from commerce.products p where p.id=v.product and p.status='active') returning price",
+          [item.variantId, item.quantity, item.price],
+        );
+        if (!row) throw new InventoryConflict();
+        total += row.price * item.quantity;
+      }
+      const [placed] = await tx.rows<Order>(
+        `insert into commerce.orders(id,account_id,request_key,items,address,total) values($1,$2,$3,$4,$5,$6) returning ${receipt}`,
+        [randomUUID(), userId, key, JSON.stringify(items), address, total],
+      );
+      await changed(tx);
+      if (!placed) throw new Error('Missing order receipt');
+      return placed;
+    });
+  }
+  history(userId: string) {
+    return this.db.rows<Order>(
+      `select ${receipt} from commerce.orders where account_id=$1 order by created desc limit 50`,
+      [userId],
+    );
+  }
+}

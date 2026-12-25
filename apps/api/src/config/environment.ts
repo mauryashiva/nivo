@@ -1,0 +1,112 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+import { parse } from 'dotenv';
+import { z } from 'zod';
+
+const text = z.string().trim().min(1);
+const serviceUrl = z.url({ protocol: /^https?$/ }).refine((s) => new URL(s).origin === s);
+const integer = (max: number) => z.coerce.number().int().positive().max(max);
+const origins = text.transform((s) => s.split(',').map((item) => item.trim())).pipe(z.array(serviceUrl));
+const adminAuth = z.object({
+  ADMIN_AUTH_PROVIDER: z.literal('custom-jwt'),
+  ADMIN_JWT_SECRET: z.string().regex(/^[A-Za-z0-9_-]{43,}$/),
+  ADMIN_JWT_TTL_SECONDS: integer(86400),
+});
+const core = z.object({
+  NODE_ENV: z.enum(['test', 'development', 'production']),
+  HOST: text,
+  PORT: integer(65535),
+  WEB_ORIGINS: origins,
+  ADMIN_ORIGINS: origins,
+  SESSION_TTL_SECONDS: integer(86400),
+  UPLOAD_MAX_BYTES: integer(52428800),
+});
+const sql = {
+  DATABASE_URL: z
+    .url({ protocol: /^postgres(ql)?$/ })
+    .refine((s) => !new URL(s).search, 'Set TLS using DATABASE_TLS, not URL options'),
+  DATABASE_TLS: z.stringbool(),
+  DATABASE_POOL_SIZE: integer(100),
+  DATABASE_CONNECT_TIMEOUT_MS: integer(60000).default(12000),
+  DATABASE_CA_BASE64: z.string().optional(),
+};
+const database = z.discriminatedUnion('DATABASE_PROVIDER', [
+  z.object({ DATABASE_PROVIDER: z.enum(['supabase', 'postgres']), ...sql }),
+  z.object({ DATABASE_PROVIDER: z.literal('embedded') }),
+]);
+const auth = z.discriminatedUnion('AUTH_PROVIDER', [
+  z.object({
+    AUTH_PROVIDER: z.literal('supabase'),
+    SUPABASE_URL: serviceUrl,
+    SUPABASE_PUBLISHABLE_KEY: text,
+  }),
+  z.object({ AUTH_PROVIDER: z.literal('demo') }),
+]);
+const storage = z.discriminatedUnion('STORAGE_PROVIDER', [
+  z.object({
+    STORAGE_PROVIDER: z.literal('supabase'),
+    SUPABASE_URL: serviceUrl,
+    SUPABASE_SECRET_KEY: text,
+    SUPABASE_STORAGE_BUCKET: text,
+  }),
+  z.object({ STORAGE_PROVIDER: z.literal('memory') }),
+  z.object({ STORAGE_PROVIDER: z.literal('local'), LOCAL_STORAGE_PATH: text.refine(isAbsolute) }),
+]);
+function checked<T>(schema: z.ZodType<T>, env: NodeJS.ProcessEnv, label: string): T {
+  const result = schema.safeParse(env);
+  if (!result.success)
+    throw new Error(
+      `Invalid ${label} configuration: ${result.error.issues.map((x) => x.path.join('.') || label).join(', ')}. Check .env.example and supported providers.`,
+    );
+  return result.data;
+}
+export function validate(env: NodeJS.ProcessEnv, demo = false) {
+  const app = checked(core, env, 'application');
+  const db = checked(database, env, 'DATABASE_PROVIDER / PostgreSQL');
+  const identity = checked(auth, env, 'AUTH_PROVIDER');
+  const files = checked(storage, env, 'STORAGE_PROVIDER');
+  const admin = checked(
+    adminAuth,
+    demo ? { ...env, ADMIN_JWT_SECRET: randomBytes(48).toString('base64url') } : env,
+    'admin authentication',
+  );
+  if (app.ADMIN_ORIGINS.some((url) => !app.WEB_ORIGINS.includes(url)))
+    throw new Error('ADMIN_ORIGINS must be included in WEB_ORIGINS');
+  const dev = [
+    db.DATABASE_PROVIDER === 'embedded',
+    identity.AUTH_PROVIDER === 'demo',
+    files.STORAGE_PROVIDER === 'memory',
+  ];
+  if (
+    dev.some(Boolean) &&
+    (!demo ||
+      !dev.every(Boolean) ||
+      app.NODE_ENV === 'production' ||
+      app.HOST !== '127.0.0.1' ||
+      app.WEB_ORIGINS.some((s) => !['localhost', '127.0.0.1'].includes(new URL(s).hostname)))
+  )
+    throw new Error('Demo adapters require the isolated local demo profile');
+  if (
+    app.NODE_ENV === 'production' &&
+    (db.DATABASE_PROVIDER === 'embedded' ||
+      !db.DATABASE_TLS ||
+      [...app.WEB_ORIGINS, env.SUPABASE_URL].some((url) => url && !url.startsWith('https://')))
+  )
+    throw new Error('Production requires TLS');
+  return { ...app, admin, db, identity, files, demo: dev.every(Boolean) };
+}
+export type Settings = ReturnType<typeof validate>;
+export const SETTINGS = Symbol('validated application settings');
+export function readSettings() {
+  const demo = process.env.COMMERCE_DEMO === 'true';
+  if (demo && process.env.NODE_ENV === 'production') throw new Error('Demo disabled in production');
+  if (demo) return validate(parse(readFileSync('.env.demo')), true);
+  if (existsSync('.env')) process.loadEnvFile('.env');
+  return validate(process.env);
+}
+export function migrationSettings() {
+  const url = process.env.MIGRATION_DATABASE_URL;
+  if (!url) throw new Error('Set MIGRATION_DATABASE_URL for database administration');
+  return checked(z.object(sql), { ...process.env, DATABASE_URL: url }, 'migration');
+}

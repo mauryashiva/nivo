@@ -1,0 +1,14 @@
+{
+  "name": "@nivo/types",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.2.0"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts"
+}

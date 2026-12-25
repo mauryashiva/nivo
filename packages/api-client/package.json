@@ -1,0 +1,12 @@
+{
+  "name": "@nivo/api-client",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nivo/types": "workspace:*"
+  },
+  "exports": "./src/index.ts"
+}

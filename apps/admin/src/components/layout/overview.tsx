@@ -1,0 +1,108 @@
+import { friendlyError } from '@nivo/api-client';
+import { type AdminSummary, adminPageSize, type Category, type Order } from '@nivo/types';
+import { money } from '@nivo/ui';
+import { ArrowUpRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { adminApi } from '@/api/admin.api';
+import { inventoryApi } from '@/api/inventory.api';
+import { sections } from '@/components/layout/navigation';
+import { Pager } from '@/components/shared/pager';
+
+export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categories' }) {
+  const [summary, setSummary] = useState<AdminSummary>();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [page, setPage] = useState(1);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (section === 'Categories') {
+        const result = await inventoryApi.list('', 1);
+        if (active) setCategories(result.categories);
+      } else {
+        const [data, receipts] = await Promise.all([adminApi.summary(), adminApi.orders(page)]);
+        if (active) {
+          setSummary(data);
+          setOrders(receipts);
+        }
+      }
+    }
+    load().catch((e) => {
+      if (active) setError(friendlyError(e));
+    });
+    return () => {
+      active = false;
+    };
+  }, [section, page]);
+  return (
+    <>
+      <div className="page-title">
+        <h1>{section}</h1>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {section === 'Categories' ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {categories.map((c) => (
+            <div className="panel p-5" key={c.id}>
+              <h3>{c.name}</h3>
+              <p className="muted">
+                {categories.find((p) => p.id === c.parent)?.name ?? 'Top-level category'}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          {section === 'Dashboard' && (
+            <div className="summary">
+              {(['Products', 'Categories', 'Orders', 'Users'] as const).map((name) => {
+                const Icon = sections[name];
+                return (
+                  <a className="panel" href={`#${name}`} key={name}>
+                    <span className="flex justify-between">
+                      <Icon className="text-accent" />
+                      <ArrowUpRight size={18} />
+                    </span>
+                    <strong>{summary?.[name.toLowerCase() as keyof AdminSummary] ?? '…'}</strong>
+                    <span>{name === 'Users' ? 'Active admins' : name}</span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+          <div className="panel">
+            <div className="flex justify-between items-center p-5">
+              <h2 className="text-lg">{section === 'Dashboard' ? 'Recent orders' : 'Order history'}</h2>
+              {section === 'Dashboard' && (
+                <a href="#Orders" className="link">
+                  View all
+                </a>
+              )}
+            </div>
+            {summary && !orders.length && (
+              <p className="muted p-5 border-t border-line">No orders yet.</p>
+            )}
+            {orders.slice(0, section === 'Dashboard' ? 5 : adminPageSize).map((order) => (
+              <details className="receipt" key={order.id}>
+                <summary>
+                  <b>#{order.id.slice(0, 8)}</b> · {new Date(order.created).toLocaleDateString('en-IN')}
+                  <strong className="float-right">{money(order.total)}</strong>
+                </summary>
+                {order.items.map((item) => (
+                  <div className="flex justify-between mt-3 muted" key={item.variantId}>
+                    {item.variantId} × {item.quantity}
+                    <span>{money(item.price * item.quantity)}</span>
+                  </div>
+                ))}
+              </details>
+            ))}
+            {section === 'Orders' && (
+              <Pager page={page} total={summary?.orders ?? 0} setPage={setPage} />
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
