@@ -11,5 +11,5 @@ dist/
 coverage/
 test-results/
 playwright-report/
-supabase/.temp/
+**/supabase/.temp/
 .DS_Store
