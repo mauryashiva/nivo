@@ -76,6 +76,10 @@ Open **Admin → Products** and select a name or **Add product**. The action men
 
 Archive to hide a product and publish it again later. Permanent deletion keeps past order receipts. The API checks for unused uploads every 15 minutes after a 24-hour grace period. Files referenced by any draft, archived or live product remain available to the editor.
 
+## Payments
+
+See [Payment setup](docs/payments.md) for optional Razorpay test checkout, webhook configuration, reservations and refunds. Use **Admin → Settings → Payments** to control which configured methods are offered. The standalone demo uses cash on delivery.
+
 ## Current scope
 
-The workspace supports catalog browsing, search and sorting, variant selection, a local wishlist and bag, sign-in, registration, cash-on-delivery orders, order history and admin product management. New categories still come from imports or seed data. Online payments, shipping, tax rules, returns and transactional email remain separate work. This workspace has not been deployed or load tested.
+The workspace supports catalog browsing, search and sorting, variant selection, a local wishlist and bag, sign-in, registration, cash-on-delivery and online orders, payment history, refunds and admin product management. New categories still come from imports or seed data. Carrier integration, tax rules, physical returns and transactional email remain separate work. This workspace has not been deployed or load tested.

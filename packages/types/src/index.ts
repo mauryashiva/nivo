@@ -77,4 +77,15 @@ export const orderRequest = z
   })
   .refine((x) => new Set(x.items.map((i) => i.variantId)).size === x.items.length);
 export type OrderRequest = z.infer<typeof orderRequest>;
-export type Order = { id: string; total: number; created: string; items: OrderRequest['items'] };
+export * from './payments';
+export type Order = {
+  id: string;
+  address?: string;
+  total: number;
+  created: string;
+  items: OrderRequest['items'];
+  status: 'cod' | 'pending' | 'paid' | 'expired' | 'review' | 'refunded';
+  mode: 'test' | 'live' | null;
+  expires: string | null;
+  fulfillment: 'received' | 'processing' | 'shipped' | 'delivered';
+};

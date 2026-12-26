@@ -104,6 +104,31 @@ body {
   padding-top: 16px;
   min-height: 75vh;
 }
+.pay-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.pay-choice:has(:checked) {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.pay-choice small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.pay-choice input {
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  accent-color: var(--accent);
+}
 .hero {
   background: var(--banner-sky) url("/sound.webp") 50% center / cover no-repeat;
   border-radius: var(--radius-card);

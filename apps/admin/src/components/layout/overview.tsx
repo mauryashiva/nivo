@@ -1,10 +1,11 @@
 import { friendlyError } from '@nivo/api-client';
-import { type AdminSummary, adminPageSize, type Category, type Order } from '@nivo/types';
+import { type AdminSummary, adminPageSize, type Category, type Order, paymentLabel } from '@nivo/types';
 import { money } from '@nivo/ui';
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin.api';
 import { inventoryApi } from '@/api/inventory.api';
+import { paymentsApi } from '@/api/payments.api';
 import { sections } from '@/components/layout/navigation';
 import { Pager } from '@/components/shared/pager';
 
@@ -14,6 +15,7 @@ export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categ
   const [orders, setOrders] = useState<Order[]>([]);
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
     async function load() {
@@ -88,7 +90,46 @@ export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categ
                 <summary>
                   <b>#{order.id.slice(0, 8)}</b> · {new Date(order.created).toLocaleDateString('en-IN')}
                   <strong className="float-right">{money(order.total)}</strong>
+                  <span className="block text-sm mt-1">
+                    {order.mode === 'test' ? 'Test · ' : ''}
+                    {paymentLabel[order.status]} · {order.fulfillment}
+                  </span>
                 </summary>
+                {order.address && <p className="muted mt-3">{order.address}</p>}
+                {order.mode !== 'test' &&
+                  ['paid', 'cod'].includes(order.status) &&
+                  order.fulfillment !== 'delivered' && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="link mt-3"
+                      onClick={async () => {
+                        const next =
+                          order.fulfillment === 'received'
+                            ? 'processing'
+                            : order.fulfillment === 'processing'
+                              ? 'shipped'
+                              : 'delivered';
+                        if (!window.confirm(`Mark order #${order.id.slice(0, 8)} as ${next}?`)) return;
+                        setBusy(true);
+                        setError('');
+                        try {
+                          await paymentsApi.advance(order);
+                          setOrders(await adminApi.orders(page));
+                        } catch (e) {
+                          setError(friendlyError(e));
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      {order.fulfillment === 'received'
+                        ? 'Start processing'
+                        : order.fulfillment === 'processing'
+                          ? 'Mark shipped'
+                          : 'Mark delivered'}
+                    </button>
+                  )}
                 {order.items.map((item) => (
                   <div className="flex justify-between mt-3 muted" key={item.variantId}>
                     {item.variantId} × {item.quantity}

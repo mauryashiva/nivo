@@ -141,6 +141,11 @@ export class Products implements ProductRepository {
           [p.id],
         );
         const items = new Map(p.variants.map((v) => [v.id, v]));
+        if (publish)
+          await protectHolds(
+            tx,
+            live.filter((v) => !items.has(v.id)).map((v) => v.id),
+          );
         for (const old of live) {
           const next = items.get(old.id);
           if (next && optionKey(next.options) !== optionKey(old.options))
@@ -221,6 +226,14 @@ export class Products implements ProductRepository {
           await tx.rows('delete from commerce.product_media where product=$1 and draft', [id]);
           await tx.rows('update commerce.products set draft=null,revision=revision+1 where id=$1', [id]);
         } else {
+          const variants = await tx.rows<{ id: string }>(
+            'select id from commerce.variants where product=$1 order by id for update',
+            [id],
+          );
+          await protectHolds(
+            tx,
+            variants.map((v) => v.id),
+          );
           await tx.rows('delete from commerce.variants where product=$1', [id]);
           await tx.rows('delete from commerce.products where id=$1', [id]);
         }
@@ -255,4 +268,19 @@ export class Products implements ProductRepository {
   async cleaned(id: string) {
     await this.db.rows('delete from commerce.file_cleanup where asset=$1', [id]);
   }
+}
+async function protectHolds(tx: Query, ids: string[]) {
+  if (
+    ids.length &&
+    (
+      await tx.rows(
+        `select 1 from commerce.orders o cross join lateral jsonb_array_elements(o.items) i
+ where status='pending' and i->>'variantId'=any($1::text[]) limit 1`,
+        [ids],
+      )
+    ).length
+  )
+    throw new ConflictException(
+      'These variants are reserved for an online payment. Try again after checkout.',
+    );
 }

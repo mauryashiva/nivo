@@ -14,6 +14,9 @@ const adminAuth = z.object({
   ADMIN_JWT_TTL_SECONDS: integer(86400),
 });
 const core = z.object({
+  COD_ENABLED: z.stringbool().default(true),
+  ONLINE_PAYMENT_ENABLED: z.stringbool().default(false),
+  PAYMENT_HOLD_MINUTES: integer(60).default(15),
   NODE_ENV: z.enum(['test', 'development', 'production']),
   HOST: text,
   PORT: integer(65535),
@@ -63,6 +66,27 @@ function checked<T>(schema: z.ZodType<T>, env: NodeJS.ProcessEnv, label: string)
 }
 export function validate(env: NodeJS.ProcessEnv, demo = false) {
   const app = checked(core, env, 'application');
+  if (!app.COD_ENABLED && !app.ONLINE_PAYMENT_ENABLED) throw new Error('Enable a payment method');
+  const gateway = app.ONLINE_PAYMENT_ENABLED
+    ? checked(
+        z.object({
+          PAYMENT_PROVIDER: z.literal('razorpay'),
+          PAYMENT_MODE: z.enum(['test', 'live']),
+          RAZORPAY_KEY_ID: text,
+          RAZORPAY_KEY_SECRET: text,
+          RAZORPAY_WEBHOOK_SECRET: text.min(16),
+        }),
+        env,
+        'online payments',
+      )
+    : undefined;
+  if (
+    gateway &&
+    (!gateway.RAZORPAY_KEY_ID.startsWith(`rzp_${gateway.PAYMENT_MODE}_`) ||
+      (gateway.PAYMENT_MODE === 'live' && (demo || app.NODE_ENV !== 'production')) ||
+      (gateway.PAYMENT_MODE === 'test' && app.NODE_ENV === 'production'))
+  )
+    throw new Error('Invalid payment mode for this environment');
   const db = checked(database, env, 'DATABASE_PROVIDER / PostgreSQL');
   const identity = checked(auth, env, 'AUTH_PROVIDER');
   const files = checked(storage, env, 'STORAGE_PROVIDER');
@@ -94,7 +118,7 @@ export function validate(env: NodeJS.ProcessEnv, demo = false) {
       [...app.WEB_ORIGINS, env.SUPABASE_URL].some((url) => url && !url.startsWith('https://')))
   )
     throw new Error('Production requires TLS');
-  return { ...app, admin, db, identity, files, demo: dev.every(Boolean) };
+  return { ...app, admin, db, identity, files, gateway, demo: dev.every(Boolean) };
 }
 export type Settings = ReturnType<typeof validate>;
 export const SETTINGS = Symbol('validated application settings');

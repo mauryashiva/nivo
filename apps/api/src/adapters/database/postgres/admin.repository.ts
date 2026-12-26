@@ -8,6 +8,7 @@ import {
   type Order,
 } from '@nivo/types';
 import type { Database, Query } from '@/adapters/database/postgres/connection';
+import { receipt } from '@/adapters/database/postgres/repositories';
 import { MissingRecord } from '@/common/errors';
 import type { AdminRecord, AdminRepository, Registration } from '@/modules/admin/admin.ports';
 
@@ -168,7 +169,7 @@ export class Admins implements AdminRepository {
   }
   orders(page: number) {
     return this.db.rows<Order>(
-      'select id,total::float8 as total,created::text as created,items from commerce.orders order by created desc,id limit $1 offset $2',
+      `select ${receipt},address from commerce.orders order by created desc,id limit $1 offset $2`,
       [adminPageSize, (page - 1) * adminPageSize],
     );
   }

@@ -14,6 +14,7 @@ import type {
   AccountRepository,
   AssetRepository,
   CatalogRepository,
+  Hold,
   Identity,
   OrderRepository,
 } from '@/modules/ports';
@@ -164,18 +165,33 @@ export class Catalog implements CatalogRepository {
   }
 }
 
-const receipt = `id,total::float8 as total,created::text as created,items`;
+export const receipt = `id,total::float8 as total,created::text as created,items,status,mode,expires::text as expires,fulfillment`;
 export class Orders implements OrderRepository {
   constructor(private readonly db: Database) {}
-  place(userId: string, order: OrderRequest) {
+  place(userId: string, order: OrderRequest, hold?: Hold) {
     return this.db.transaction(async (tx) => {
       const { key, items, address } = order;
-      await tx.rows('select pg_advisory_xact_lock(hashtext($1))', [userId + key]);
-      const [existing] = await tx.rows<Order>(
-        `select ${receipt} from commerce.orders where account_id=$1 and request_key=$2`,
-        [userId, key],
+      await tx.rows('select pg_advisory_xact_lock(hashtext($1))', [userId]);
+      const [existing] = await tx.rows<Order & { matches: boolean }>(
+        `select ${receipt},(items=$3::jsonb and address=$4) matches from commerce.orders where account_id=$1 and request_key=$2`,
+        [userId, key, JSON.stringify(items), address],
       );
-      if (existing) return existing;
+      if (existing) {
+        const { matches, ...saved } = existing;
+        if (!matches || !!hold !== (saved.status !== 'cod'))
+          throw new ConflictException('Checkout changed. Start a new checkout.');
+        return saved;
+      }
+      if (
+        hold &&
+        (
+          await tx.rows(
+            "select id from commerce.orders where account_id=$1 and status='pending' limit 1 offset 2",
+            [userId],
+          )
+        ).length
+      )
+        throw new ConflictException('Complete your pending payments in Your account first.');
       let total = 0;
       // Lock variants in a stable order. A failed line rolls the entire order back.
       for (const item of [...items].sort((a, b) => a.variantId.localeCompare(b.variantId))) {
@@ -187,8 +203,20 @@ export class Orders implements OrderRepository {
         total += row.price * item.quantity;
       }
       const [placed] = await tx.rows<Order>(
-        `insert into commerce.orders(id,account_id,request_key,items,address,total) values($1,$2,$3,$4,$5,$6) returning ${receipt}`,
-        [randomUUID(), userId, key, JSON.stringify(items), address, total],
+        `insert into commerce.orders(id,account_id,request_key,items,address,total,status,provider,mode,expires)
+        values($1,$2,$3,$4,$5,$6,$7,$8,$9,now()+$10::int*interval '1 minute') returning ${receipt}`,
+        [
+          randomUUID(),
+          userId,
+          key,
+          JSON.stringify(items),
+          address,
+          total,
+          hold ? 'pending' : 'cod',
+          hold?.provider ?? null,
+          hold?.mode ?? null,
+          hold?.minutes ?? null,
+        ],
       );
       await changed(tx);
       if (!placed) throw new Error('Missing order receipt');

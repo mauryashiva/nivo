@@ -8,6 +8,7 @@ import { Access } from '@/components/auth/access';
 import { AdminHeader } from '@/components/layout/header';
 import { isSection, Navigation, type Section } from '@/components/layout/navigation';
 import { Overview } from '@/components/layout/overview';
+import { PaymentList, PaymentSettings } from '@/components/payments/payments';
 import { ProductWorkspace } from '@/components/products/workspace';
 import { AdminForm, PasswordField, PasswordPair } from '@/components/shared/forms';
 import { Users } from '@/components/users/users';
@@ -86,12 +87,15 @@ export default function Page() {
             <Users me={user} onEdit={update} />
           ) : page === 'Products' ? (
             <ProductWorkspace />
+          ) : page === 'Payments' || page === 'Refunds' ? (
+            <PaymentList key={page} refunds={page === 'Refunds'} />
           ) : page === 'Settings' ? (
             <>
               <div className="page-title">
                 <h1>Settings</h1>
               </div>
               <div className="grid gap-4 max-w-xl">
+                <PaymentSettings />
                 <section className="panel p-6">
                   <h2 className="text-lg mb-3">Your account</h2>
                   <b>

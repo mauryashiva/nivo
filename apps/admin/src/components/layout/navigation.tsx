@@ -1,12 +1,14 @@
 import { Brand } from '@nivo/ui';
 import {
   Boxes,
+  CreditCard,
   FolderTree,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Pin,
   PinOff,
+  ReceiptText,
   Settings,
   ShoppingBag,
   Users,
@@ -22,6 +24,8 @@ export const sections = {
   Products: Boxes,
   Categories: FolderTree,
   Orders: ShoppingBag,
+  Payments: CreditCard,
+  Refunds: ReceiptText,
   Users,
   Settings,
   'Change password': KeyRound,

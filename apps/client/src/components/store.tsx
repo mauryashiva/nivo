@@ -1,15 +1,18 @@
 'use client';
 import { catalogApi, friendlyError, ordersApi } from '@nivo/api-client';
-import type { Order, Product } from '@nivo/types';
+import { type Order, type PaymentSession, type Product, paymentLabel } from '@nivo/types';
 import { Appearance, Brand, Button, Dialog, Login, money, Photo, useAccount } from '@nivo/ui';
 import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { paymentsApi } from '@/api/payments.api';
 import { refreshProducts } from '@/api/shopping.api';
+import { Checkout } from '@/components/checkout/checkout';
 import { Hero } from '@/components/home/hero';
 import { Header } from '@/components/layout/header';
 import { Card, Categories, Details } from '@/components/product/products';
+import { openPayment } from '@/lib/payments';
 import { browse } from '@/lib/shop';
 import type { Line, Panel, Shopping, StoreProps } from '@/types/store';
 
@@ -20,6 +23,7 @@ const titles = {
   wishlist: 'Wishlist',
   location: 'Delivery postcode',
   checkout: 'Checkout',
+  payment: 'Online payment',
   receipt: 'Order placed',
 };
 const initial: Shopping = { bag: [], saved: [], pin: '' };
@@ -34,6 +38,9 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const orderKey = useRef('');
+  const [paying, setPaying] = useState(false);
+  const [pending, setPending] = useState<Order>();
+  const checkoutBag = useRef(false);
   const [direct, buyDirect] = useState<Line>();
   useEffect(() => {
     if (!catalog.version || panel) return;
@@ -159,26 +166,64 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
         .filter((x) => x.quantity > 0),
     });
   }
-  async function checkout(address: string) {
-    if (!orderKey.current) orderKey.current = crypto.randomUUID();
+
+  function complete(order: Order) {
+    setReceipt(order);
+    if (checkoutBag.current) update({ bag: [] });
+    checkoutBag.current = false;
+    buyDirect(undefined);
+    setPending(undefined);
+    orderKey.current = '';
+    open('receipt');
+    router.refresh();
+  }
+  async function onlinePayment(start: () => Promise<PaymentSession>) {
     setBusy(true);
     setError('');
     try {
-      const order = await ordersApi.create({
-        key: orderKey.current,
-        address,
-        items: (direct ? [direct] : bag).map(({ variant, quantity }) => ({
-          variantId: variant.id,
-          price: variant.price,
-          quantity,
-        })),
-      });
-      setReceipt(order);
-      if (!direct) update({ bag: [] });
-      buyDirect(undefined);
-      orderKey.current = '';
-      open('receipt');
-      router.refresh();
+      let result = await start();
+      setPending(result.order);
+      open('payment');
+      if (result.checkout && result.order.status === 'pending') {
+        setPaying(true);
+        // Release the native modal top layer before the provider opens its secure iframe.
+        await new Promise<void>((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done())),
+        );
+        const proof = await openPayment(result, session?.user?.email ?? '');
+        setPaying(false);
+        if (!proof) return;
+        result = await paymentsApi.verify(result.order.id, proof);
+        setPending(result.order);
+      }
+      if (result.order.status === 'paid') complete(result.order);
+      else if (result.order.status === 'pending')
+        setError('Payment not yet confirmed. Check status before trying again.');
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setPaying(false);
+      setBusy(false);
+    }
+  }
+  async function checkout(address: string, online: boolean) {
+    if (busy) return;
+    if (!orderKey.current) orderKey.current = crypto.randomUUID();
+    checkoutBag.current = !direct;
+    const input = {
+      key: orderKey.current,
+      address,
+      items: (direct ? [direct] : bag).map(({ variant, quantity }) => ({
+        variantId: variant.id,
+        price: variant.price,
+        quantity,
+      })),
+    };
+    if (online) return onlinePayment(() => paymentsApi.start(input));
+    setBusy(true);
+    setError('');
+    try {
+      complete(await ordersApi.create(input));
     } catch (e) {
       setError(friendlyError(e));
     } finally {
@@ -306,7 +351,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
         <span className="muted">India · INR</span>
         <Appearance />
       </footer>
-      {panel && (
+      {panel && !paying && (
         <Dialog
           title={titles[panel]}
           onClose={() => {
@@ -440,16 +485,6 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
             ))}
           {(panel === 'account' || panel === 'checkout') && (
             <>
-              {panel === 'checkout' && direct && (
-                <div className="line">
-                  <Photo src={direct.variant.image} />
-                  <div>
-                    <b>{direct.name}</b>
-                    <p>{Object.values(direct.variant.options).join(' · ')}</p>
-                    <strong>{money(direct.variant.price)}</strong>
-                  </div>
-                </div>
-              )}
               {authError && <p role="alert">{authError}</p>}
               {!session && !authError && <p>Loading…</p>}
               {session && !session.user && <Login demo={session.demo} onLogin={setUser} />}
@@ -473,7 +508,27 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                             <span>
                               #{o.id.slice(0, 8)} · {new Date(o.created).toLocaleDateString('en-IN')}
                             </span>
-                            <b>{money(o.total)}</b>
+                            <span className="text-right">
+                              <b>{money(o.total)}</b>
+                              <small className="block muted">
+                                {o.mode === 'test' ? 'Test · ' : ''}
+                                {paymentLabel[o.status]}
+                                {o.fulfillment !== 'received' && ` · ${o.fulfillment}`}
+                              </small>
+                              {o.status === 'pending' && (
+                                <button
+                                  className="link"
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    checkoutBag.current = false;
+                                    void onlinePayment(() => paymentsApi.resume(o.id));
+                                  }}
+                                >
+                                  Resume payment
+                                </button>
+                              )}
+                            </span>
                           </div>
                         ))
                       ) : (
@@ -491,40 +546,61 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                     </Button>
                   </>
                 ) : (
-                  <form
-                    className="grid gap-4"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void checkout(String(new FormData(e.currentTarget).get('address')));
-                    }}
-                  >
-                    <label>
-                      Full delivery address with PIN code
-                      <textarea
-                        name="address"
-                        autoComplete="street-address"
-                        rows={4}
-                        minLength={12}
-                        maxLength={500}
-                        defaultValue={pin}
-                        required
-                      />
-                    </label>
-                    <p className="muted">
-                      Cash on delivery
-                      {session.demo ? ' · Demo order only. No delivery will be made.' : ''}
-                    </p>
-                    <Button type="submit" disabled={busy}>
-                      Place order · {money(direct?.variant.price ?? subtotal)}
-                    </Button>
-                  </form>
+                  <Checkout
+                    lines={direct ? [direct] : bag}
+                    busy={busy}
+                    submit={checkout}
+                    demo={session.demo}
+                    pin={pin}
+                  />
                 ))}
             </>
+          )}
+          {panel === 'payment' && pending && (
+            <div className="grid gap-4">
+              <h3>
+                {paymentLabel[pending.status]} · {money(pending.total)}
+              </h3>
+              <p className="muted">
+                Order #{pending.id.slice(0, 8)} {pending.mode === 'test' ? ' · Test mode' : ''}
+              </p>
+              {pending.status === 'pending' && (
+                <>
+                  <p>
+                    Your items are reserved until{' '}
+                    {new Date(pending.expires ?? '').toLocaleTimeString('en-IN')}. You can also resume in
+                    Your account.
+                  </p>
+                  <Button
+                    disabled={busy}
+                    onClick={() => onlinePayment(() => paymentsApi.resume(pending.id))}
+                  >
+                    {busy ? 'Checking payment…' : 'Check status & retry'}
+                  </Button>
+                </>
+              )}
+              {pending.status === 'review' && (
+                <p>
+                  Payment was received after your reservation expired. Contact the store with this order
+                  number. Please do not pay again.
+                </p>
+              )}
+              {pending.status === 'expired' && (
+                <p>Your reservation expired. Check your orders before starting a new checkout.</p>
+              )}
+              <Button className="ghost" disabled={busy} onClick={() => open('account')}>
+                View orders
+              </Button>
+            </div>
           )}
           {panel === 'receipt' && receipt && (
             <div className="text-center grid justify-items-center gap-4">
               <CheckCircle2 size={52} className="text-positive" />
               <h3>Thanks for your order!</h3>
+              <p>
+                {paymentLabel[receipt.status]}
+                {receipt.mode === 'test' ? ' · Test payment only' : ''}
+              </p>
               <p>
                 #{receipt.id.slice(0, 8)} · {money(receipt.total)}
               </p>

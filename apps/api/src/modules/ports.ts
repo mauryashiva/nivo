@@ -35,7 +35,8 @@ export abstract class CatalogRepository {
   abstract product(id: string): Promise<Product | null>;
   abstract adjust(id: string, adjustment: Adjustment): Promise<void>;
 }
+export type Hold = { provider: string; mode: 'test' | 'live'; minutes: number };
 export abstract class OrderRepository {
-  abstract place(userId: string, order: OrderRequest): Promise<Order>;
+  abstract place(userId: string, order: OrderRequest, hold?: Hold): Promise<Order>;
   abstract history(userId: string): Promise<Order[]>;
 }

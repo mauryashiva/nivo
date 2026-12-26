@@ -20,6 +20,8 @@ import { CatalogController } from '@/modules/catalog/catalog.controller';
 import { FilesController } from '@/modules/files/files.controller';
 import { StorageService } from '@/modules/files/storage.service';
 import { OrdersController } from '@/modules/orders/orders.controller';
+import { AdminPaymentsController, PaymentsController } from '@/modules/payments/payments.controller';
+import { PaymentsService } from '@/modules/payments/payments.service';
 
 @Module({})
 class AppModule {}
@@ -38,10 +40,13 @@ export async function createApp(settings: Settings) {
         AuthController,
         CatalogController,
         OrdersController,
+        PaymentsController,
+        AdminPaymentsController,
         FilesController,
       ],
       providers: [
         CleanupService,
+        PaymentsService,
         AdminGuard,
         AdminService,
         AuthService,
@@ -61,6 +66,8 @@ export async function createApp(settings: Settings) {
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Request-Id', randomUUID());
     res.setHeader('Cache-Control', 'private, no-store');
+    // This exact server callback authenticates the raw request bytes instead of a browser cookie.
+    if (req.method === 'POST' && req.path === '/api/payments/webhook') return next();
     const admin = /^\/api\/admin(?:\/|$)/i.test(req.path);
     if (
       admin &&
@@ -88,6 +95,7 @@ export async function createApp(settings: Settings) {
     ['/api/files', '/api/admin/files'],
     express.raw({ type: 'application/octet-stream', limit: settings.UPLOAD_MAX_BYTES }),
   );
+  app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
   app.use('/api/admin/products', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '48kb' }));
   app.useGlobalFilters(new ExceptionFilterHttp());

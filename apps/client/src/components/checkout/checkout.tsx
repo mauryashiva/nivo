@@ -1,0 +1,114 @@
+import { friendlyError } from '@nivo/api-client';
+import { Button, money } from '@nivo/ui';
+import { Banknote, CreditCard, LockKeyhole } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { paymentsApi } from '@/api/payments.api';
+import type { Line } from '@/types/store';
+
+export function Checkout({
+  lines,
+  pin,
+  demo,
+  busy,
+  submit,
+}: {
+  lines: Line[];
+  pin: string;
+  demo: boolean;
+  busy: boolean;
+  submit: (address: string, online: boolean) => void;
+}) {
+  const [methods, setMethods] = useState<Awaited<ReturnType<typeof paymentsApi.methods>>>();
+  const [online, select] = useState(false);
+  const [error, fail] = useState('');
+  useEffect(() => {
+    let active = true;
+    paymentsApi
+      .methods()
+      .then((result) => {
+        if (active) {
+          setMethods(result);
+          select(!result.cod && result.online);
+        }
+      })
+      .catch((e) => {
+        if (active) fail(friendlyError(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const total = lines.reduce((sum, l) => sum + l.quantity * l.variant.price, 0);
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (methods && (online ? methods.online : methods.cod))
+          submit(String(new FormData(e.currentTarget).get('address')), online);
+      }}
+    >
+      <label>
+        Full delivery address with PIN code
+        <textarea
+          name="address"
+          autoComplete="street-address"
+          rows={3}
+          minLength={12}
+          maxLength={500}
+          defaultValue={pin}
+          disabled={busy}
+          required
+        />
+      </label>
+      <div className="grid gap-2">
+        <h3>Order summary</h3>
+        {lines.map((line) => (
+          <div key={line.variant.id} className="flex gap-3 justify-between text-sm">
+            <span>
+              {line.name} × {line.quantity}
+              <small className="block muted">{Object.values(line.variant.options).join(' · ')}</small>
+            </span>
+            <b>{money(line.variant.price * line.quantity)}</b>
+          </div>
+        ))}
+      </div>
+      {methods ? (
+        <fieldset className="grid gap-2" disabled={busy}>
+          <legend className="font-bold mb-2">Payment method</legend>
+          {methods.online && (
+            <label className="pay-choice">
+              <CreditCard size={21} />
+              <span>
+                Pay online {methods.mode === 'test' && '· Test mode'}
+                <small>UPI, cards and net banking</small>
+              </span>
+              <input type="radio" name="method" checked={online} onChange={() => select(true)} />
+            </label>
+          )}
+          {methods.cod && (
+            <label className="pay-choice">
+              <Banknote size={21} />
+              <span>
+                Cash on delivery<small>Pay when your order arrives</small>
+              </span>
+              <input type="radio" name="method" checked={!online} onChange={() => select(false)} />
+            </label>
+          )}
+          {!methods.online && !methods.cod && <p role="alert">No payment methods available.</p>}
+        </fieldset>
+      ) : error ? (
+        <p role="alert">{error}</p>
+      ) : (
+        <p>Loading payment methods…</p>
+      )}
+      {(demo || (online && methods?.mode === 'test')) && (
+        <p className="muted text-sm">Test order only. No real payment or delivery.</p>
+      )}
+      <Button type="submit" disabled={busy || !(methods?.cod || methods?.online)}>
+        {online && <LockKeyhole size={16} />}
+        {busy ? 'Processing…' : online ? 'Pay now' : 'Place order'} · {money(total)}
+      </Button>
+    </form>
+  );
+}

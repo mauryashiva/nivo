@@ -3,14 +3,17 @@ import { AdminJwt } from '@/adapters/auth/admin-jwt';
 import { SupabaseIdentity } from '@/adapters/auth/supabase';
 import { Admins } from '@/adapters/database/postgres/admin.repository';
 import { connect } from '@/adapters/database/postgres/connection';
+import { Payments } from '@/adapters/database/postgres/payments.repository';
 import { Products } from '@/adapters/database/postgres/products.repository';
 import { Accounts, Assets, Catalog, Orders } from '@/adapters/database/postgres/repositories';
 import { DemoIdentity, MemoryStorage } from '@/adapters/demo';
+import { RazorpayGateway } from '@/adapters/payments/razorpay';
 import { LocalStorage } from '@/adapters/storage/local';
 import { SupabaseStorage } from '@/adapters/storage/supabase';
 import { SETTINGS, type Settings } from '@/config/environment';
 import { AdminRepository, AdminTokens } from '@/modules/admin/admin.ports';
 import { ProductRepository } from '@/modules/catalog/products.port';
+import { PaymentGateway, PaymentRepository } from '@/modules/payments/payments.port';
 import {
   AccountRepository,
   AssetRepository,
@@ -39,6 +42,7 @@ async function database({ db }: Settings) {
     catalog: new Catalog(connection),
     assets: new Assets(connection),
     orders: new Orders(connection),
+    payments: new Payments(connection),
   });
 }
 type Repositories = Awaited<ReturnType<typeof database>>;
@@ -79,6 +83,12 @@ export class ProvidersModule {
       module: ProvidersModule,
       providers: [
         { provide: SETTINGS, useValue: settings },
+        {
+          provide: PaymentGateway,
+          useFactory: ({ gateway }: Settings) => (gateway ? new RazorpayGateway(gateway) : null),
+          inject: [SETTINGS],
+        },
+        { provide: PaymentRepository, useFactory: (db: Repositories) => db.payments, inject: [DRIVER] },
         { provide: DRIVER, useFactory: database, inject: [SETTINGS] },
         { provide: AdminTokens, useFactory: adminProvider, inject: [SETTINGS] },
         { provide: AdminRepository, useFactory: (db: Repositories) => db.admins, inject: [DRIVER] },
@@ -91,6 +101,8 @@ export class ProvidersModule {
         { provide: OrderRepository, useFactory: (db: Repositories) => db.orders, inject: [DRIVER] },
       ],
       exports: [
+        PaymentGateway,
+        PaymentRepository,
         ProductRepository,
         AdminTokens,
         AdminRepository,
