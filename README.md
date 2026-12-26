@@ -34,22 +34,24 @@ Customer authentication and cookies are separate. Changing the admin signup sett
 
 ## Where to change things
 
-| Concern                                      | Location                                                           |
-| -------------------------------------------- | ------------------------------------------------------------------ |
-| Storefront and product routes                | `apps/client/src/app`                                              |
-| Inventory                                    | `apps/admin/src/components/inventory`                              |
-| Admin sign-in, sidebar and users             | `apps/admin/src/components/{auth,layout,users}`                    |
-| Admin security and storage contracts         | `apps/api/src/modules/admin` and `packages/types/src/admin.ts`     |
-| Frontend requests                            | `apps/*/src/api` and `packages/api-client/src`                     |
-| Local types and helpers                      | `apps/*/src/types` and `apps/client/src/lib`                       |
-| Shared request validation and response types | `packages/types/src`                                               |
-| Shared controls, dialogs and account UI      | `packages/ui/src`                                                  |
-| Brand, colour modes, type and spacing tokens | `packages/theme/src/globals.css`                                   |
-| Compiler and Next configuration              | `packages/config`                                                  |
-| API features and repository interfaces       | `apps/api/src/modules`                                             |
-| Environment validation                       | `apps/api/src/config/environment.ts`                               |
-| Provider factories and implementations       | `apps/api/src/adapters`                                            |
-| Database schema and sample catalog           | `apps/api/supabase/migrations` and `apps/api/src/database/seed.ts` |
+| Concern                                      | Location                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| Storefront and product routes                | `apps/client/src/app`                                                     |
+| Product list, editor and attributes          | `apps/admin/src/components/products` and `apps/admin/src/lib/products.ts` |
+| Product contracts and gallery selection      | `packages/types/src/products.ts` and `packages/ui/src/gallery.tsx`        |
+| Inventory                                    | `apps/admin/src/components/inventory`                                     |
+| Admin sign-in, sidebar and users             | `apps/admin/src/components/{auth,layout,users}`                           |
+| Admin security and storage contracts         | `apps/api/src/modules/admin` and `packages/types/src/admin.ts`            |
+| Frontend requests                            | `apps/*/src/api` and `packages/api-client/src`                            |
+| Local types and helpers                      | `apps/*/src/types` and `apps/client/src/lib`                              |
+| Shared request validation and response types | `packages/types/src`                                                      |
+| Shared controls, dialogs and account UI      | `packages/ui/src`                                                         |
+| Brand, colour modes, type and spacing tokens | `packages/theme/src/globals.css`                                          |
+| Compiler and Next configuration              | `packages/config`                                                         |
+| API features and repository interfaces       | `apps/api/src/modules`                                                    |
+| Environment validation                       | `apps/api/src/config/environment.ts`                                      |
+| Provider factories and implementations       | `apps/api/src/adapters`                                                   |
+| Database schema and sample catalog           | `apps/api/supabase/migrations` and `apps/api/src/database/seed.ts`        |
 
 Use `@/` within each app and `@nivo/*` for shared packages. Shared TypeScript contracts compile before root dev, test and build commands. Run `pnpm prepare:types` after changing shared contracts during development.
 
@@ -63,6 +65,17 @@ Use `@/` within each app and `@nivo/*` for shared packages. Shared TypeScript co
 
 Read the [HTTP API guide](docs/api.md) for routes, access requirements and checkout rules. See [provider setup and migration](docs/providers.md) before connecting hosted infrastructure. The [design asset notes](docs/images.md) include the original image prompts.
 
+## Managing products
+
+Open **Admin → Products** and select a name or **Add product**. The action menu also offers direct links to media and variants, duplication, archiving and deletion. Use **Inventory** for quick edits to published SKUs. Set `NEXT_PUBLIC_STOREFRONT_URL` in the admin environment before building to enable storefront links.
+
+1. Enter the product name, category, brand and description. Use **Variants** for price, MRP and available units, even for a single SKU.
+2. Add attributes or reuse templates from **Products → Attributes**. Select which attributes change images. Regenerate combinations after changing values. Matching options retain their SKU data. New combinations start with zero stock. Select multiple SKUs for bulk updates.
+3. In **Media**, choose the default gallery, an option such as a colour, or an individual SKU. Upload multiple photos, reuse an existing photo or replace one. Drag or use the arrows to reorder them. The first photo is the cover. Use the trash button and confirm to remove an image from that gallery.
+4. Use **Preview** to check configurations. **Save draft** keeps changes private. **Publish** updates the storefront and requires an image for every configuration. A SKU gallery takes priority over the first matching visual attribute gallery, followed by the default gallery.
+
+Archive to hide a product and publish it again later. Permanent deletion keeps past order receipts. The API checks for unused uploads every 15 minutes after a 24-hour grace period. Files referenced by any draft, archived or live product remain available to the editor.
+
 ## Current scope
 
-The working vertical slice includes catalog browsing, search and sorting, variant selection, local wishlist and bag, sign-in, registration, cash-on-delivery orders, order history and admin inventory editing. New products and categories currently come from database imports or seed data. Product creation UI, online payment processing, shipping, tax rules, returns, transactional mail and the remaining admin modules are separate work. This workspace has not been deployed or load tested.
+The workspace supports catalog browsing, search and sorting, variant selection, a local wishlist and bag, sign-in, registration, cash-on-delivery orders, order history and admin product management. New categories still come from imports or seed data. Online payments, shipping, tax rules, returns and transactional email remain separate work. This workspace has not been deployed or load tested.

@@ -24,26 +24,34 @@ export function editable(product: Product, revision: number): ProductDocument {
         colours: {},
       }));
   if (!media.length && first) {
-    const images = new Set(variants.map((v) => v.image));
-    const visual =
-      images.size > 1
-        ? dimensions.find(
-            (d) =>
-              d.values.length > 1 &&
-              d.values.every(
-                (value) =>
-                  new Set(variants.filter((v) => v.options[d.name] === value).map((v) => v.image))
-                    .size === 1,
-              ),
-          )
-        : undefined;
-    if (visual) {
-      visual.visual = true;
-      for (const value of visual.values) {
-        const variant = variants.find((v) => v.options[visual.name] === value);
-        if (variant) media.push({ scope: optionScope(visual.name, value), src: variant.image, alt: '' });
+    // A quick edit may have replaced the photo of just one SKU. Keep that
+    // exception separate without exploding the other galleries into SKU copies.
+    const common = (rows: typeof variants) => {
+      const counts = new Map<string, number>();
+      for (const v of rows) counts.set(v.image, (counts.get(v.image) ?? 0) + 1);
+      return [...counts].sort((a, b) => b[1] - a[1])[0];
+    };
+    const [src, count] = common(variants) ?? [first.image, 1];
+    let best = count;
+    let visual: Dimension | undefined;
+    let groups: ProductMedia[] = [{ scope: 'all', src, alt: '' }];
+    for (const dimension of dimensions) {
+      const next: ProductMedia[] = [];
+      let matches = 0;
+      for (const value of dimension.values) {
+        const photo = common(variants.filter((v) => v.options[dimension.name] === value));
+        if (!photo) continue;
+        matches += photo[1];
+        next.push({ scope: optionScope(dimension.name, value), src: photo[0], alt: '' });
       }
-    } else media.push({ scope: 'all', src: first.image, alt: '' });
+      if (matches > best) {
+        best = matches;
+        visual = dimension;
+        groups = next;
+      }
+    }
+    if (visual) visual.visual = true;
+    media.push(...groups);
   }
   for (const v of variants) {
     const current = gallery({ dimensions, media }, v)[0];

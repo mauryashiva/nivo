@@ -18,7 +18,6 @@ export function ProductWorkspace() {
   const [, section, id, tab] = path.split('/');
   useEffect(() => {
     function change() {
-      load(undefined);
       route(window.location.hash);
       window.scrollTo(0, 0);
     }
@@ -40,6 +39,7 @@ export function ProductWorkspace() {
   }, [version]);
   useEffect(() => {
     if (!setup) return;
+    load(undefined);
     let active = true;
     fail('');
     if (section) notice('');

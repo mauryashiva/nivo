@@ -11,9 +11,6 @@
   padding: 9px 0;
   font-weight: 650;
 }
-.product-nav a:hover {
-  color: var(--accent);
-}
 aside[data-pinned="false"][data-preview="false"]:not(:has(nav :focus-visible)) .product-nav {
   display: none;
 }
@@ -74,12 +71,6 @@ aside[data-pinned="false"][data-preview="false"]:not(:has(nav :focus-visible)) .
 .product-menu svg {
   width: 18px;
 }
-.product-menu a:hover,
-.product-menu button:hover,
-.media-actions button:hover {
-  background: var(--soft);
-  color: var(--accent);
-}
 .product-form > .link {
   justify-self: start;
   margin-bottom: 12px;
@@ -102,13 +93,6 @@ aside[data-pinned="false"][data-preview="false"]:not(:has(nav :focus-visible)) .
   padding: 15px 0;
   font-weight: 750;
   border-bottom: 3px solid transparent;
-}
-.product-tabs button[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.product-tabs button:focus-visible {
-  outline-offset: -3px;
 }
 .editor-body {
   padding: clamp(14px, 2.6vw, 36px);
@@ -147,6 +131,22 @@ aside[data-pinned="false"][data-preview="false"]:not(:has(nav :focus-visible)) .
   display: grid;
   place-items: center;
   border-radius: var(--radius-sm);
+}
+.product-tabs button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.product-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.product-nav a:hover {
+  color: var(--accent);
+}
+.product-menu a:hover,
+.product-menu button:hover,
+.media-actions button:hover {
+  background: var(--soft);
+  color: var(--accent);
 }
 .drop-zone,
 .product-hint {

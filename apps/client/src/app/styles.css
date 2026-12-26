@@ -122,6 +122,9 @@ body {
   background: linear-gradient(90deg, var(--banner-sky) 10%, transparent 65%);
   z-index: -1;
 }
+.hero.slide-0:has(.campaign) {
+  background: var(--banner-sky);
+}
 .hero.slide-1 {
   background: var(--banner-mint);
 }

@@ -8,8 +8,8 @@ import {
 import { Button, Dialog } from '@nivo/ui';
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
-
 import { productsApi } from '@/api/products.api';
+import { SearchSelect } from '@/components/shared/search-select';
 
 export function AttributeDialog({
   initial,
@@ -89,14 +89,12 @@ export function AttributeDialog({
             placeholder="Small, Medium, Large"
           />
         </label>
-        <label>
-          Customer display
-          <select value={display} onChange={(e) => setDisplay(e.target.value as Dimension['display'])}>
-            {['Buttons', 'Dropdown', 'Swatches'].map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
-        </label>
+        <SearchSelect
+          label="Customer display"
+          value={display}
+          onChange={(value) => setDisplay(value as Dimension['display'])}
+          options={['Buttons', 'Dropdown', 'Swatches'].map((label) => ({ value: label, label }))}
+        />
         {display === 'Swatches' && (
           <div className="grid grid-cols-3 gap-2">
             {options.map((v) => (

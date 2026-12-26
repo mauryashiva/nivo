@@ -11,6 +11,9 @@ import {
   variantScope,
 } from '@nivo/types';
 import { parse } from 'dotenv';
+import { embedded } from '@/adapters/database/postgres/embedded';
+import { Products } from '@/adapters/database/postgres/products.repository';
+import { Assets } from '@/adapters/database/postgres/repositories';
 import { createApp } from '@/app';
 import { validate } from '@/config/environment';
 
@@ -62,6 +65,7 @@ test('gallery publishing, shared files, draft isolation, stale edits and checkou
     { scope: variantScope(item.id), alt: 'Exact', src: `/api/files/${second}` },
   ];
   doc.name = 'Changed';
+  item.stock += 10;
   const save = async (document: typeof doc, publish: boolean) => call(path, { document, publish });
   assert.equal((await save(doc, false)).status, 201);
   assert.equal((await live('phone')).name, 'S1 Pro 5G');
@@ -121,4 +125,33 @@ test('gallery publishing, shared files, draft isolation, stale edits and checkou
   assert.equal((await call(`admin/files/${second}`, undefined, 'DELETE')).status, 409);
   assert.equal(gallery(copy, item).length, 1);
   assert.equal((await (await call('orders')).json()).length, 1);
+});
+
+test('expired uploads are queued only after the last reference and retried until acknowledged', async (t) => {
+  const db = await embedded();
+  t.after(() => db.onModuleDestroy());
+  const products = new Products(db);
+  const assets = new Assets(db);
+  const [admin] = await db.rows<{ id: string }>('select id from commerce.admin_users limit 1');
+  assert.ok(admin);
+  const id = randomUUID();
+  await assets.add({ id, owner: admin.id, kind: 'product', mime: 'image/webp', size: 150 });
+  assert.deepEqual(await products.claimCleanup(), []);
+  const { document } = await products.get('phone');
+  document.media.push({ scope: 'all', src: `/api/files/${id}`, alt: '' });
+  await products.save(document, false);
+  const expire = () => db.exec("update commerce.media_expiry set due=now()-interval '1 hour'");
+  await expire();
+  assert.deepEqual(await products.claimCleanup(), []);
+  assert.ok(await assets.find(id, true));
+  await products.action('phone', { action: 'discard', revision: 2 });
+  assert.deepEqual(await products.claimCleanup(), []);
+  await expire();
+  assert.deepEqual(await products.claimCleanup(), [id]);
+  assert.equal(await assets.find(id, true), null);
+  assert.deepEqual(await products.claimCleanup(), []);
+  await db.exec("update commerce.file_cleanup set retry_at=now()-interval '1 minute'");
+  assert.deepEqual(await products.claimCleanup(), [id]);
+  await products.cleaned(id);
+  assert.deepEqual(await db.rows('select * from commerce.file_cleanup'), []);
 });

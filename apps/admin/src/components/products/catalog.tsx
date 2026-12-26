@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from 'react';
 import { previewUrl, productsApi, storefrontUrl } from '@/api/products.api';
 import { Pager } from '@/components/shared/pager';
+import { SearchSelect } from '@/components/shared/search-select';
 import { productPages } from '@/types/products';
 
 export function CatalogList({ setup }: { setup: ProductSetup }) {
@@ -105,22 +106,19 @@ export function CatalogList({ setup }: { setup: ProductSetup }) {
               }}
             />
           </label>
-          <select
-            aria-label="Category"
+          <SearchSelect
+            compact
+            label="Category"
             value={category}
-            className="sm:w-auto"
-            onChange={(e) => {
-              filter(e.target.value);
+            options={[
+              { value: '', label: 'All categories' },
+              ...setup.categories.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            onChange={(id) => {
+              filter(id);
               setPage(1);
             }}
-          >
-            <option value="">All categories</option>
-            {setup.categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <div className="product-tabs">
           {Object.entries({

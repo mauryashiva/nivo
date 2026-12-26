@@ -8,44 +8,43 @@ const promotions = [
   {
     label: 'New arrival',
     title: 'Sound, elevated.',
-    copy: 'Sonic Air Pro wireless headphones',
     id: 'headphones',
-    image: '',
   },
   {
     label: 'The sneaker edit',
     title: 'Fresh steps.',
-    copy: 'Stride Court Classic sneakers',
     id: 'sneaker',
-    image: 'sneaker',
   },
   {
     label: 'Made for everyday',
     title: 'Carry in style.',
-    copy: 'Lune everyday leather tote',
     id: 'bag',
-    image: 'bag',
   },
 ];
 export function Hero({ products }: { products: Product[] }) {
   const slides = promotions.filter((promotion) => products.some((p) => p.id === promotion.id));
   const [index, setIndex] = useState(0);
-  const slide = slides[index];
-  if (!slide) return null;
+  const slide = slides[index] ?? slides[0];
+  const product = products.find((p) => p.id === slide?.id);
+  if (!slide || !product) return null;
+  const cover = product.variants[0]?.image;
+  const useCampaign = cover === '/api/art/headphones.webp' && slide.id === 'headphones';
   return (
     <section
       aria-label="Featured collections"
       aria-roledescription="carousel"
       className={`hero slide-${promotions.indexOf(slide)}`}
     >
-      {slide.image && <Photo className="campaign" src={`/api/art/${slide.image}.webp`} />}
+      {cover && !useCampaign && <Photo className="campaign" src={cover} />}
       <div key={slide.id} className="hero-copy" aria-live="polite">
         <div className="eyebrow">
           <i />
           {slide.label}
         </div>
         <h1>{slide.title}</h1>
-        <p>{slide.copy}</p>
+        <p>
+          {product.brand} {product.name}
+        </p>
         <Link className="btn" href={`/products/${slide.id}`}>
           Shop now <ArrowRight size={18} />
         </Link>
@@ -56,7 +55,7 @@ export function Hero({ products }: { products: Product[] }) {
             type="button"
             key={s.id}
             aria-label={`Show ${s.title}`}
-            aria-pressed={index === i}
+            aria-pressed={slide === s}
             onClick={() => setIndex(i)}
           />
         ))}

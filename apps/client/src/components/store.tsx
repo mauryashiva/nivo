@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { refreshProducts } from '@/api/shopping.api';
 import { Hero } from '@/components/home/hero';
 import { Header } from '@/components/layout/header';
 import { Card, Categories, Details } from '@/components/product/products';
@@ -55,6 +56,50 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
     };
   }, [catalog.version, panel, router]);
   const { bag, saved, pin } = shop;
+  const [checking, setChecking] = useState(false);
+  const listIds =
+    panel === 'bag' ? bag.map((x) => x.productId) : panel === 'wishlist' ? saved.map((x) => x.id) : [];
+  const lookup = JSON.stringify(listIds);
+  useEffect(() => {
+    if (lookup === '[]') {
+      setChecking(false);
+      return;
+    }
+    let cancelled = false;
+    setChecking(true);
+    refreshProducts(JSON.parse(lookup), () => cancelled)
+      .then((current) => {
+        if (cancelled) return;
+        setShop((old) => ({
+          ...old,
+          bag: old.bag.map((line) => {
+            if (!current.has(line.productId)) return line;
+            const product = current.get(line.productId);
+            const variant = product?.variants.find((v) => v.id === line.variant.id);
+            if (!product || !variant)
+              return { ...line, variant: { ...line.variant, stock: 0, image: '' } };
+            return { ...line, name: product.name, variant };
+          }),
+          saved: old.saved.map((item) => {
+            if (!current.has(item.id)) return item;
+            const product = current.get(item.id);
+            const variant = product?.variants[0];
+            return product && variant
+              ? { ...item, name: product.name, image: variant.image, price: variant.price }
+              : { ...item, image: '' };
+          }),
+        }));
+      })
+      .catch((e) => {
+        if (!cancelled) setError(friendlyError(e));
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lookup]);
   const { products, categories, total } = catalog;
   const category = categories.find((c) => c.id === (product?.category ?? filter.category));
   const home = !product && !Object.values(filter).some(Boolean);
@@ -306,12 +351,18 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
               )}
               {saved.map((p) => (
                 <div className="line" key={p.id}>
-                  <Photo src={p.image} />
-                  <Link className="flex-1" href={`/products/${p.id}`} onClick={() => open(null)}>
-                    {p.name}
-                    <br />
-                    {money(p.price)}
-                  </Link>
+                  {p.image ? (
+                    <>
+                      <Photo src={p.image} />
+                      <Link className="flex-1" href={`/products/${p.id}`} onClick={() => open(null)}>
+                        {p.name}
+                        <br />
+                        {money(p.price)}
+                      </Link>
+                    </>
+                  ) : (
+                    <p className="flex-1">{p.name} · Unavailable</p>
+                  )}
                   <button
                     type="button"
                     className="icon"
@@ -331,16 +382,25 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
               <>
                 {bag.map(({ variant: v, quantity: n, name, productId }) => (
                   <div className="line" key={v.id}>
-                    <Photo src={v.image} />
+                    {v.image && <Photo src={v.image} />}
                     <div className="flex-1">
-                      <Link
-                        className="font-bold"
-                        href={`/products/${productId}?variant=${v.id}`}
-                        onClick={() => open(null)}
-                      >
-                        {name}
-                      </Link>
+                      {v.image ? (
+                        <Link
+                          className="font-bold"
+                          href={`/products/${productId}?variant=${v.id}`}
+                          onClick={() => open(null)}
+                        >
+                          {name}
+                        </Link>
+                      ) : (
+                        <b>{name}</b>
+                      )}
                       <div className="muted">{Object.values(v.options).join(' · ')}</div>
+                      {n > v.stock && (
+                        <p className="text-negative">
+                          {v.stock ? `Only ${v.stock} available` : 'Unavailable'}
+                        </p>
+                      )}
                       <div className="flex items-center flex-wrap">
                         <button
                           type="button"
@@ -367,6 +427,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                 ))}
                 <Button
                   className="w-full mt-5"
+                  disabled={checking || !!error || bag.some((x) => x.quantity > x.variant.stock)}
                   onClick={() => {
                     if (direct) orderKey.current = '';
                     buyDirect(undefined);
@@ -454,7 +515,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                       {session.demo ? ' · Demo order only. No delivery will be made.' : ''}
                     </p>
                     <Button type="submit" disabled={busy}>
-                      Place order · {money(subtotal)}
+                      Place order · {money(direct?.variant.price ?? subtotal)}
                     </Button>
                   </form>
                 ))}

@@ -1,6 +1,7 @@
 import { brands, modes, useAppearance } from '@nivo/ui';
-import { Check, ChevronDown, Layers, Moon, Pipette, Sun } from 'lucide-react';
+import { Check, ChevronDown, Layers, Moon, Pipette, Search, Sun } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { matchesSearch } from '@/components/shared/search-select';
 
 const modeIcons = { Default: Layers, Light: Sun, Dark: Moon };
 type Setting = 'Mode' | 'Brand colour';
@@ -14,6 +15,7 @@ function SymbolForOption({ option }: { option: string }) {
 export function ThemeControls() {
   const { mode, setMode, brand, setBrand, value, setValue } = useAppearance();
   const [open, setOpen] = useState<Setting>();
+  const [query, search] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const prefix = useId();
@@ -46,6 +48,7 @@ export function ThemeControls() {
     select: (option: string) => void,
   ) {
     const expanded = open === label;
+    const results = options.filter((option) => matchesSearch(option, query));
     const id = prefix + (label === 'Mode' ? '-mode' : '-brand');
     return (
       <div className="theme-control">
@@ -58,6 +61,7 @@ export function ThemeControls() {
           aria-controls={expanded ? id : undefined}
           onClick={(event) => {
             trigger.current = event.currentTarget;
+            search('');
             setOpen(expanded ? undefined : label);
           }}
         >
@@ -71,21 +75,44 @@ export function ThemeControls() {
             <span className="theme-label" aria-hidden="true">
               {label}
             </span>
-            {options.map((option) => (
-              <button
-                type="button"
-                key={option}
-                aria-pressed={option === current}
-                onClick={() => {
-                  select(option);
-                  if (option !== 'Custom') close();
+            <div className="picker-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                placeholder="Search…"
+                aria-label={`Search ${label.toLowerCase()}`}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && results[0]) {
+                    select(results[0]);
+                    if (results[0] !== 'Custom') close();
+                  }
                 }}
-              >
-                {option === 'Custom' ? <Pipette size={18} /> : <SymbolForOption option={option} />}
-                {option}
-                {option === current && <Check size={16} className="ml-auto" />}
-              </button>
-            ))}
+              />
+            </div>
+            <div className="picker-options">
+              {results.map((option) => (
+                <button
+                  type="button"
+                  key={option}
+                  aria-pressed={option === current}
+                  onClick={() => {
+                    select(option);
+                    if (option !== 'Custom') close();
+                  }}
+                >
+                  {option === 'Custom' ? <Pipette size={18} /> : <SymbolForOption option={option} />}
+                  {option}
+                  {option === current && <Check size={16} className="ml-auto" />}
+                </button>
+              ))}
+              {!results.length && (
+                <p className="picker-empty" role="status">
+                  No results found
+                </p>
+              )}
+            </div>
             {label === 'Brand colour' && brand === 'Custom' && (
               <label className="custom-swatch">
                 <input

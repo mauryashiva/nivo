@@ -24,7 +24,7 @@ export function newProduct(category: string): ProductDocument {
     variants: [
       {
         id: crypto.randomUUID(),
-        sku: `SKU-${id.slice(0, 8).toUpperCase()}-1`,
+        sku: `${id.slice(0, 8).toUpperCase()}-1`,
         options: {},
         price: 0,
         mrp: 0,
@@ -40,7 +40,7 @@ export function duplicate(old: ProductDocument): ProductDocument {
   const variants = old.variants.map((v, i) => {
     const key = crypto.randomUUID();
     scopes.set(variantScope(v.id), variantScope(key));
-    return { ...v, id: key, sku: `SKU-${id.slice(0, 8).toUpperCase()}-${i + 1}`, stock: 0 };
+    return { ...v, id: key, sku: `${id.slice(0, 8).toUpperCase()}-${i + 1}`, stock: 0 };
   });
   return {
     ...old,
@@ -51,6 +51,13 @@ export function duplicate(old: ProductDocument): ProductDocument {
     variants,
     media: old.media.map((m) => ({ ...m, scope: scopes.get(m.scope) ?? m.scope })),
   };
+}
+export function sharedSpecs(p: ProductDocument) {
+  return Object.fromEntries(
+    Object.entries(p.variants[0]?.specs ?? {}).filter(([key, value]) =>
+      p.variants.every((v) => v.specs[key] === value),
+    ),
+  );
 }
 export function generate(p: ProductDocument, dimensions: Dimension[]) {
   const count = dimensions.reduce((total, d) => total * d.values.length, 1);
@@ -63,13 +70,14 @@ export function generate(p: ProductDocument, dimensions: Dimension[]) {
   const byKey = new Map(p.variants.map((v) => [optionKey(v.options), v]));
   const used = new Set(p.variants.map((v) => v.sku));
   const base = p.variants[0];
+  const shared = sharedSpecs(p);
   let n = 0;
   const variants = options.map((options): EditableVariant => {
     const existing = byKey.get(optionKey(options));
     if (existing) return existing;
     let sku: string;
     do {
-      sku = `SKU-${p.id.slice(0, 8).toUpperCase()}-${++n}`;
+      sku = `${p.id.slice(0, 8).toUpperCase()}-${++n}`;
     } while (used.has(sku));
     used.add(sku);
     return {
@@ -79,13 +87,13 @@ export function generate(p: ProductDocument, dimensions: Dimension[]) {
       price: base?.price ?? 0,
       mrp: base?.mrp ?? 0,
       stock: 0,
-      specs: {},
+      specs: { ...shared },
     };
   });
   return variants;
 }
 export function scopes(p: ProductDocument) {
-  const result = new Map([['all', 'All variants · Default gallery']]);
+  const result = new Map([['all', 'All variants · Default']]);
   for (const d of p.dimensions.filter((d) => d.visual))
     for (const v of d.values) result.set(optionScope(d.name, v), `${d.name} · ${v}`);
   for (const v of p.variants)

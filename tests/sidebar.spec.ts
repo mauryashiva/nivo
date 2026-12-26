@@ -19,6 +19,8 @@ test('admin header separates theme settings and keeps selections on mobile', asy
   const header = page.getByRole('banner');
   const button = (name: string) => header.getByRole('button', { name, exact: true });
   await button('Mode, Default').click();
+  await header.getByRole('searchbox', { name: 'Search mode' }).fill('dar');
+  await expect(button('Light')).toHaveCount(0);
   await button('Dark').click();
   await button('Brand colour, Indigo').click();
   await button('Plum').click();

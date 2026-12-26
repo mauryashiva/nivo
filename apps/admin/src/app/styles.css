@@ -2,6 +2,7 @@
 @import "./workspace.css";
 @import "./header.css";
 @import "./products.css";
+@import "./picker.css";
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -37,10 +38,10 @@
   position: relative;
   width: min(100%, 430px);
 }
-.toolbar input {
+.toolbar label input {
   padding-left: 42px;
 }
-.toolbar svg {
+.toolbar label svg {
   position: absolute;
   top: 15px;
   left: 15px;

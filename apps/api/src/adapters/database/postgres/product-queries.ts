@@ -1,12 +1,15 @@
 import { filePrefix, type ProductMedia } from '@nivo/types';
 import type { Query } from '@/adapters/database/postgres/connection';
 
-export const productProjection = `select p.id,p.name,p.brand,p.category,p.description,p.dimensions,p.seo,
+const details = `p.dimensions,p.seo,
  coalesce((select jsonb_agg(jsonb_build_object('src',coalesce('/api/files/'||m.asset::text,m.art),'alt',m.alt,'scope',m.scope) order by m.position)
- from commerce.product_media m where m.product=p.id and not m.draft),'[]'::jsonb) media,
+ from commerce.product_media m where m.product=p.id and not m.draft),'[]'::jsonb) media,`;
+const projection = (fields: string) => `select p.id,p.name,p.brand,p.category,p.description,${fields}
  jsonb_agg(jsonb_build_object('id',v.id,'sku',v.sku,'price',v.price,'mrp',v.mrp,'stock',v.stock,'options',v.options,'specs',v.specs,
  'image',coalesce('/api/files/'||v.asset::text,v.image)) order by v.position) as variants
  from commerce.products p join commerce.variants v on v.product=p.id`;
+export const productProjection = projection(details);
+export const catalogProjection = projection('');
 
 export const source = (src: string) =>
   src.startsWith(filePrefix)

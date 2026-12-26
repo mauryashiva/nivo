@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ImagePlus, Maximize2, RefreshCw, Star, Trash2 } 
 import { useRef, useState } from 'react';
 import { inventoryApi } from '@/api/inventory.api';
 import { previewUrl } from '@/api/products.api';
+import { SearchSelect } from '@/components/shared/search-select';
 import { scopes } from '@/lib/products';
 import type { EditorProps } from '@/types/products';
 
@@ -16,7 +17,13 @@ export function Media({
   initial,
 }: { busy: boolean; uploading: (state: boolean) => void; initial?: string } & EditorProps) {
   const groups = scopes(product);
-  const [target, setTarget] = useState(initial ?? 'all');
+  const destinations = Array.from(groups, ([value, label]) => ({ value, label }));
+  const counts = new Map<string, number>();
+  for (const image of product.media) counts.set(image.scope, (counts.get(image.scope) ?? 0) + 1);
+  const [target, setTarget] = useState(
+    initial ??
+      (product.media.some((m) => m.scope === 'all') ? 'all' : (product.media[0]?.scope ?? 'all')),
+  );
   const [error, fail] = useState('');
   const [dialog, show] = useState<{ kind: 'preview' | 'remove'; index: number }>();
   const drag = useRef<number | null>(null);
@@ -71,21 +78,18 @@ export function Media({
   }
   return (
     <fieldset disabled={busy} className="grid gap-5 min-w-0">
-      <label>
-        Gallery
-        <select value={target} onChange={(e) => setTarget(e.target.value)}>
-          {[...groups].map(([scope, label]) => (
-            <option key={scope} value={scope}>
-              {label} ({product.media.filter((m) => m.scope === scope).length})
-            </option>
-          ))}
-          {unused.map((s) => (
-            <option value={s} key={s}>
-              Unassigned · {s}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SearchSelect
+        label="Gallery"
+        value={target}
+        onChange={setTarget}
+        options={[
+          ...destinations.map(({ value, label }) => ({
+            value,
+            label: `${label} (${counts.get(value) ?? 0})`,
+          })),
+          ...unused.map((value) => ({ value, label: `Unassigned · ${value}` })),
+        ]}
+      />
       {unused.length > 0 && (
         <p role="alert">
           Some options were removed. Reassign their images from the unassigned galleries.
@@ -162,29 +166,21 @@ export function Media({
                 placeholder="Describe the view"
               />
             </label>
-            <label>
-              Assign to
-              <select
-                value={target}
-                onChange={(e) => {
-                  const dest = e.target.value;
-                  if (product.media.some((x) => x.src === m.src && x.scope === dest)) {
-                    fail('This image is already in that gallery.');
-                    return;
-                  }
-                  patch(i, { scope: dest });
-                  setTarget(dest);
-                  fail('');
-                }}
-              >
-                {!groups.has(target) && <option value={target}>Unassigned</option>}
-                {[...groups].map(([scope, label]) => (
-                  <option key={scope} value={scope}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SearchSelect
+              label="Assign to"
+              value={target}
+              placeholder="Unassigned"
+              options={destinations}
+              onChange={(dest) => {
+                if (product.media.some((x) => x.src === m.src && x.scope === dest)) {
+                  fail('This image is already in that gallery.');
+                  return;
+                }
+                patch(i, { scope: dest });
+                setTarget(dest);
+                fail('');
+              }}
+            />
             <div className="media-actions">
               <button
                 type="button"

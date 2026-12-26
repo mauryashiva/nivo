@@ -27,7 +27,8 @@ grant select,insert,delete on commerce.admin_sessions,commerce.admin_invitations
 grant select,update(signup) on commerce.admin_settings to commerce_app;
 ```
 
-8. For deployment inject secrets from a secret store. Omit the migration credential from the runtime. Set `NODE_ENV=production`, use HTTPS for both browser origins and Supabase, and terminate TLS at a trusted edge. Do not expose Nest directly to the internet. Rebuild the Next apps only when changing their own upstream origin or frontend code.
+8. The [product management migration](../apps/api/supabase/migrations/20261225121648_product_management.sql) also grants permissions to an existing `commerce_app` login. For a login created later, apply the grants from its final block to that login. Include the cleanup tables and catalog version counter.
+9. For deployment inject secrets from a secret store. Omit the migration credential from the runtime. Set `NODE_ENV=production`, use HTTPS for both browser origins and Supabase, and terminate TLS at a trusted edge. Do not expose Nest directly to the internet. Rebuild the Next apps when changing their own upstream or storefront origin or frontend code.
 
 ## Switch a provider
 
@@ -47,7 +48,7 @@ To move product files to disk, copy every object to the corresponding `kind_UUID
 
 The controllers depend on application interfaces in `src/modules/ports.ts`. Only `src/adapters` imports provider SDKs. Register new implementations in `src/adapters/providers.module.ts` and add a discriminated environment schema in `src/config/environment.ts`. Add contract tests and document the required variables. The selector works after deploying an artifact containing that implementation.
 
-- Database adapters must implement the repositories in `src/modules/ports.ts` and `src/modules/admin/admin.ports.ts`, including atomic stock reservation, price checks, order idempotency, invitation consumption and session revocation. Provide dialect-specific schema and migration tooling. MySQL and SQL Server are not included.
+- Database adapters must implement the repositories in `src/modules/ports.ts`, `src/modules/admin/admin.ports.ts` and `src/modules/catalog/products.port.ts`. Preserve atomic publication, private drafts, gallery references, cleanup retries, atomic stock reservation, price checks, order idempotency, invitation consumption and session revocation. Provide dialect-specific schema and migration tooling. MySQL and SQL Server are not included.
 - Admin authentication uses local Argon2id password hashes and a separate `AdminTokens` adapter. The API checks JWT expiry, audience, issuer and a revocable session record on each protected request. Changing the signing key invalidates all admin tokens. Changing the customer identity provider does not change how admins sign in.
 - Identity adapters must return a verified issuer, stable subject and email. Interactive redirect flows may require a further protocol beyond the current password contract. Preserve the internal account ID when migrating. Revoke existing app sessions at cutover or account suspension. Supabase sign-out alone cannot revoke independent app sessions.
 - Storage adapters implement put, get and delete. Keep provider URLs and keys private, use stable IDs and preserve ownership metadata. Amazon S3, Cloudinary, GCS, Azure and other hosted services need adapters.

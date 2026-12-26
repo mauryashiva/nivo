@@ -5,7 +5,7 @@ const key = z
   .trim()
   .min(1)
   .max(60)
-  .regex(/^[^=\u0000-\u001f]+$/)
+  .regex(/^[^=\p{Cc}]+$/u)
   .refine((s) => !['__proto__', 'constructor', 'prototype'].includes(s));
 const choice = z.string().trim().min(1).max(80);
 const unique = (xs: string[]) => new Set(xs.map((s) => s.toLowerCase())).size === xs.length;

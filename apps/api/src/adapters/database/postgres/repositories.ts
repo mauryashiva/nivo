@@ -3,7 +3,12 @@ import { ConflictException } from '@nestjs/common';
 import type { Adjustment, Asset, CatalogQuery, Order, OrderRequest, Product, User } from '@nivo/types';
 import { variantScope } from '@nivo/types';
 import type { Database } from '@/adapters/database/postgres/connection';
-import { changed, expireMedia, productProjection } from '@/adapters/database/postgres/product-queries';
+import {
+  catalogProjection,
+  changed,
+  expireMedia,
+  productProjection,
+} from '@/adapters/database/postgres/product-queries';
 import { AssetInUse, InventoryConflict, StaleVariant } from '@/common/errors';
 import type {
   AccountRepository,
@@ -98,7 +103,7 @@ export class Catalog implements CatalogRepository {
         'select id,name,image,parent from commerce.categories order by position',
       ),
       this.db.rows<Product>(
-        `${productProjection} join (${filters}) matches on p.id=matches.id group by p.id,matches.price order by ${order},p.id limit $4 offset $5`,
+        `${catalogProjection} join (${filters}) matches on p.id=matches.id group by p.id,matches.price order by ${order},p.id limit $4 offset $5`,
         [...values, f.limit, (f.page - 1) * f.limit],
       ),
       this.db.rows<{ total: number }>(`select count(*)::int as total from (${filters}) matched`, values),

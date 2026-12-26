@@ -114,7 +114,10 @@ export class Products implements ProductRepository {
     if (row.draft && row.live) {
       for (const current of row.live.variants) {
         const item = document.variants.find((v) => v.id === current.id);
-        if (item && item.stock === document.baseline[current.id]) item.stock = current.stock;
+        // Apply sales since the draft was saved to its planned inventory.
+        const previous = document.baseline[current.id];
+        if (item && previous !== undefined)
+          item.stock = Math.max(0, item.stock + current.stock - previous);
         document.baseline[current.id] = current.stock;
       }
     }

@@ -4,6 +4,7 @@ import { Button, Dialog } from '@nivo/ui';
 import { Images, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { AttributeDialog } from '@/components/products/attributes';
+import { SearchSelect } from '@/components/shared/search-select';
 import { describe, generate } from '@/lib/products';
 import type { EditorProps } from '@/types/products';
 
@@ -115,26 +116,22 @@ export function Variants({
         </div>
       ))}
       <div className="flex flex-wrap gap-3">
-        <select
-          className="sm:w-auto"
-          aria-label="Use saved attribute"
+        <SearchSelect
+          compact
+          label="Use saved attribute"
           value=""
-          onChange={(e) => {
-            const a = available.find((d) => d.name === e.target.value);
+          options={available.map((a) => ({
+            value: a.name,
+            label: a.name + (a.categories.includes(product.category) ? ' · Suggested' : ''),
+          }))}
+          onChange={(value) => {
+            const a = available.find((d) => d.name === value);
             if (a) {
               const { name, display, visual, values, colours } = a;
               configure([...dimensions, { name, display, visual, values, colours }]);
             }
           }}
-        >
-          <option value="">Use saved attribute</option>
-          {available.map((a) => (
-            <option key={a.name} value={a.name}>
-              {a.name}
-              {a.categories.includes(product.category) ? ' · Suggested' : ''}
-            </option>
-          ))}
-        </select>
+        />
         <Button className="ghost" onClick={() => edit(-1)}>
           <Plus size={17} />
           Add attribute

@@ -34,6 +34,7 @@ test('admin can change the price and image shown to a shopper', async ({ page })
   await page.goto(admin);
   await page.getByText('Continue as demo admin').click();
   await page.getByRole('navigation').getByRole('link', { name: 'Products' }).click();
+  await page.mouse.move(300, 90);
   await page.getByRole('main').getByRole('link', { name: 'Inventory' }).click();
   await page.getByText('S1 Pro 5G').click();
   await page.getByRole('button', { name: 'Edit PHONE-1', exact: true }).click();

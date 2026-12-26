@@ -13,7 +13,8 @@ import { useEffect, useState } from 'react';
 import { previewUrl, productsApi } from '@/api/products.api';
 import { Media } from '@/components/products/media';
 import { Variants } from '@/components/products/variants';
-import { describe } from '@/lib/products';
+import { SearchSelect } from '@/components/shared/search-select';
+import { describe, sharedSpecs } from '@/lib/products';
 import { type EditorProps, type Tab, tabs } from '@/types/products';
 
 function Preview({ document: p, close }: { document: ProductDocument; close: () => void }) {
@@ -65,11 +66,7 @@ function Specs({ product, update }: EditorProps) {
   const [which, setWhich] = useState('all');
   const [error, fail] = useState('');
   const item = product.variants.find((v) => v.id === which);
-  const shared = Object.fromEntries(
-    Object.entries(product.variants[0]?.specs ?? {}).filter(([key, value]) =>
-      product.variants.every((v) => v.specs[key] === value),
-    ),
-  );
+  const shared = sharedSpecs(product);
   function patch(name: string, value?: string) {
     if (name === 'Brand' || product.dimensions.some((d) => d.name === name)) {
       fail('This field already comes from product options.');
@@ -91,17 +88,15 @@ function Specs({ product, update }: EditorProps) {
       <p className="muted">
         Brand and selected options appear automatically. Add shared details or select a specific SKU.
       </p>
-      <label>
-        Apply to
-        <select value={which} onChange={(e) => setWhich(e.target.value)}>
-          <option value="all">All variants</option>
-          {product.variants.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.sku} · {describe(v)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SearchSelect
+        label="Apply to"
+        value={which}
+        onChange={setWhich}
+        options={[
+          { value: 'all', label: 'All variants' },
+          ...product.variants.map((v) => ({ value: v.id, label: `${v.sku} · ${describe(v)}` })),
+        ]}
+      />
       {Object.entries(item?.specs ?? shared).map(([name, value]) => (
         <div className="flex items-end gap-2" key={name}>
           <label className="flex-1">
@@ -260,31 +255,20 @@ export function ProductEditor({
                   onChange={(e) => update({ name: e.target.value })}
                 />
               </label>
-              <label>
-                Category
-                <select value={category} onChange={(e) => update({ category: e.target.value })}>
-                  {setup.categories.map((c) => (
-                    <option value={c.id} key={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Brand
-                <input
-                  list="known-brands"
-                  placeholder="Select or enter a brand"
-                  maxLength={90}
-                  value={brand}
-                  onChange={(e) => update({ brand: e.target.value })}
-                />
-              </label>
-              <datalist id="known-brands">
-                {setup.brands.map((b) => (
-                  <option key={b} value={b} />
-                ))}
-              </datalist>
+              <SearchSelect
+                label="Category"
+                value={category}
+                onChange={(category) => update({ category })}
+                options={setup.categories.map((c) => ({ value: c.id, label: c.name }))}
+              />
+              <SearchSelect
+                label="Brand"
+                editable
+                value={brand}
+                placeholder="Select or enter a brand"
+                onChange={(brand) => update({ brand })}
+                options={setup.brands.map((label) => ({ value: label, label }))}
+              />
               <label className="col-span-full">
                 Description
                 <textarea

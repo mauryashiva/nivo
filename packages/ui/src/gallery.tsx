@@ -87,7 +87,7 @@ export function Gallery({
               <ChevronLeft />
             </button>
           )}
-          <img src={current.src} alt={current.alt || product.name} />
+          <img src={current.src} alt="" aria-label={current.alt || product.name} />
           {items.length > 1 && (
             <button type="button" aria-label="Next image" className="icon" onClick={() => move(1)}>
               <ChevronRight />
