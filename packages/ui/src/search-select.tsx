@@ -1,8 +1,8 @@
 'use client';
 
-import { matchesSearch } from '@nivo/ui';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import { matchesSearch } from './matches-search';
 
 type Choice = { value: string; label: string };
 type SelectProps = {

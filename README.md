@@ -22,6 +22,14 @@ Open [the shop](http://localhost:3000) and [inventory](http://127.0.0.1:3001). U
 
 Demo mode loads `apps/api/.env.demo` explicitly. Its embedded PostgreSQL database and uploaded files reset at API restart. Bag, wishlist, postcode and appearance are local to the browser. Never expose the local demo publicly. No real payment or delivery is triggered.
 
+## Customer delivery addresses
+
+Sign in and open **Your account → My addresses**, or add an address at checkout. Type the area and street directly. Try PIN **401107** in the demo to fill in Thane and Maharashtra. When a PIN covers multiple districts, select the correct district. The first address is the default. Deleting the default promotes the oldest remaining address. A customer can save up to 20 addresses.
+
+The API reads the [offline Indian PIN directory](apps/api/data/README.md). Include `apps/api/data` in the API deployment and run `pnpm db:migrate` before deploying the API and client together. The restricted PostgreSQL runtime role is `commerce_app`. Its address queries set the customer ID within the transaction for row-level security.
+
+Both order creation and online payment start take an `address` object containing the saved address's `id` and `revision`. The API verifies ownership and saves the delivery details with the order. Changing or deleting the saved address leaves earlier orders intact. Only the selected address ID is remembered in the customer's browser tab.
+
 ## Set up the admin panel
 
 1. Configure the backend and run migrations using the [provider guide](docs/providers.md). Use `pnpm dev` for persistent data.

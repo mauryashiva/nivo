@@ -1,3 +1,4 @@
+import { AddressesController } from '@/modules/addresses/addresses.controller';
 import { AdminAuthController, AdminController } from '@/modules/admin/admin.controller';
 import { AdminGuard, AdminService } from '@/modules/admin/admin.service';
 import { ProductsController } from '@/modules/catalog/products.controller';
@@ -38,6 +39,7 @@ export async function createApp(settings: Settings) {
         AdminAuthController,
         AdminController,
         AuthController,
+        AddressesController,
         CatalogController,
         OrdersController,
         PaymentsController,

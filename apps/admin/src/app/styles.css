@@ -2,7 +2,6 @@
 @import "./workspace.css";
 @import "./header.css";
 @import "./products.css";
-@import "./picker.css";
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

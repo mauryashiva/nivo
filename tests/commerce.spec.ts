@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { checkoutAddress } from './delivery';
 
 const client = 'http://localhost:3000';
 const admin = 'http://localhost:3001';
@@ -26,7 +27,7 @@ test('mobile shopper selects a configuration and places a demo order', async ({ 
   await expect(dialog).toContainText('Blue');
   await dialog.getByText(/Checkout/).click();
   await dialog.getByText('Continue as demo shopper').click();
-  await dialog.getByRole('textbox').fill('Demo Street, Mumbai 400001');
+  await checkoutAddress(dialog);
   await dialog.getByText(/Place order/).click();
   await expect(dialog).toContainText('Thanks for your order!');
 });

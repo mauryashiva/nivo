@@ -44,7 +44,12 @@ export function Header({ open, count, query, pin, loggedIn, categories }: Props)
             <Link aria-label="Nivo home" href="/">
               <Brand />
             </Link>
-            <button type="button" className="location" onClick={() => open('location')}>
+            <button
+              type="button"
+              className={pin ? 'location has-pin' : 'location'}
+              aria-label={pin ? `Deliver to ${pin}` : 'Set postcode'}
+              onClick={() => open('location')}
+            >
               <MapPin size={21} />
               <span>
                 <small>Deliver to</small>

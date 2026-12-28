@@ -7,13 +7,12 @@ import {
   productDocument,
   publishProblem,
 } from '@nivo/types';
-import { Button, Dialog, discount, Gallery, money, VariantChoices } from '@nivo/ui';
+import { Button, Dialog, discount, Gallery, money, SearchSelect, VariantChoices } from '@nivo/ui';
 import { ArrowLeft, Eye, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { previewUrl, productsApi } from '@/api/products.api';
 import { Media } from '@/components/products/media';
 import { Variants } from '@/components/products/variants';
-import { SearchSelect } from '@/components/shared/search-select';
 import { describe, sharedSpecs } from '@/lib/products';
 import { type EditorProps, type Tab, tabs } from '@/types/products';
 

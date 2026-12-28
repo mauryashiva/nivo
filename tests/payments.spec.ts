@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { checkoutAddress } from './delivery';
 
 const client = 'http://127.0.0.1:3000';
 const admin = 'http://127.0.0.1:3001';
@@ -58,7 +59,7 @@ test('online checkout opens above the store, recovers from dismissal and verifie
   await page.getByRole('button', { name: 'Buy now' }).click();
   await page.getByText('Continue as demo shopper').click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('textbox').fill('Test street, Mumbai 400001');
+  await checkoutAddress(dialog);
   await dialog.getByRole('radio', { name: /Pay online/i }).check();
   await page.screenshot({ path: '.local/checkout-mobile.png' });
   await dialog.getByRole('button', { name: /Pay now/ }).click();

@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { AdminJwt } from '@/adapters/auth/admin-jwt';
 import { SupabaseIdentity } from '@/adapters/auth/supabase';
+import { Addresses } from '@/adapters/database/postgres/addresses.repository';
 import { Admins } from '@/adapters/database/postgres/admin.repository';
 import { connect } from '@/adapters/database/postgres/connection';
 import { Payments } from '@/adapters/database/postgres/payments.repository';
@@ -11,6 +12,7 @@ import { RazorpayGateway } from '@/adapters/payments/razorpay';
 import { LocalStorage } from '@/adapters/storage/local';
 import { SupabaseStorage } from '@/adapters/storage/supabase';
 import { SETTINGS, type Settings } from '@/config/environment';
+import { AddressRepository } from '@/modules/addresses/address.port';
 import { AdminRepository, AdminTokens } from '@/modules/admin/admin.ports';
 import { ProductRepository } from '@/modules/catalog/products.port';
 import { PaymentGateway, PaymentRepository } from '@/modules/payments/payments.port';
@@ -39,6 +41,7 @@ async function database({ db }: Settings) {
     products: new Products(connection),
     admins: new Admins(connection),
     accounts: new Accounts(connection),
+    addresses: new Addresses(connection),
     catalog: new Catalog(connection),
     assets: new Assets(connection),
     orders: new Orders(connection),
@@ -95,6 +98,7 @@ export class ProvidersModule {
         { provide: IdentityProvider, useFactory: authProvider, inject: [SETTINGS] },
         { provide: ObjectStorage, useFactory: storageProvider, inject: [SETTINGS] },
         { provide: AccountRepository, useFactory: (db: Repositories) => db.accounts, inject: [DRIVER] },
+        { provide: AddressRepository, useFactory: (db: Repositories) => db.addresses, inject: [DRIVER] },
         { provide: AssetRepository, useFactory: (db: Repositories) => db.assets, inject: [DRIVER] },
         { provide: ProductRepository, useFactory: (db: Repositories) => db.products, inject: [DRIVER] },
         { provide: CatalogRepository, useFactory: (db: Repositories) => db.catalog, inject: [DRIVER] },
@@ -110,6 +114,7 @@ export class ProvidersModule {
         IdentityProvider,
         ObjectStorage,
         AccountRepository,
+        AddressRepository,
         AssetRepository,
         CatalogRepository,
         OrderRepository,

@@ -1,6 +1,12 @@
 'use client';
 import { catalogApi, friendlyError, ordersApi } from '@nivo/api-client';
-import { type Order, type PaymentSession, type Product, paymentLabel } from '@nivo/types';
+import {
+  type Order,
+  type OrderRequest,
+  type PaymentSession,
+  type Product,
+  paymentLabel,
+} from '@nivo/types';
 import { Button, Dialog, Login, money, Photo, useAccount } from '@nivo/ui';
 import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -8,6 +14,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { paymentsApi } from '@/api/payments.api';
 import { refreshProducts } from '@/api/shopping.api';
+import { AddressBook } from '@/components/addresses/address-book';
+import { GuestPin } from '@/components/addresses/pin-code';
+import { useAddresses } from '@/components/addresses/use-addresses';
 import { Checkout } from '@/components/checkout/checkout';
 import { Hero } from '@/components/home/hero';
 import { Header } from '@/components/layout/header';
@@ -18,6 +27,7 @@ import type { Line, Panel, Shopping, StoreProps } from '@/types/store';
 
 const titles = {
   account: 'Your account',
+  addresses: 'My addresses',
   categories: 'All categories',
   bag: 'Shopping bag',
   wishlist: 'Wishlist',
@@ -32,12 +42,19 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
   const router = useRouter();
   const { session, setUser, error: authError, logout } = useAccount();
   const [panel, open] = useState<Panel | null>(null);
+  const book = useAddresses(session?.user?.id);
+  const [returnTo, backTo] = useState<'checkout' | 'account' | null>(null);
+  function addresses(from: 'checkout' | 'account' | null) {
+    backTo(from);
+    open('addresses');
+  }
   const [shop, setShop] = useState(initial);
   const [orders, setOrders] = useState<Order[]>([]);
   const [receipt, setReceipt] = useState<Order>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const orderKey = useRef('');
+  const destination = useRef('');
   const [paying, setPaying] = useState(false);
   const [pending, setPending] = useState<Order>();
   const checkoutBag = useRef(false);
@@ -206,8 +223,11 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
       setBusy(false);
     }
   }
-  async function checkout(address: string, online: boolean) {
+  async function checkout(address: OrderRequest['address'], online: boolean) {
     if (busy) return;
+    const target = JSON.stringify([address, online]);
+    if (destination.current !== target) orderKey.current = '';
+    destination.current = target;
     if (!orderKey.current) orderKey.current = crypto.randomUUID();
     checkoutBag.current = !direct;
     const input = {
@@ -241,9 +261,9 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
     <>
       <Header
         categories={categories}
-        open={open}
+        open={(p) => (p === 'location' && session?.user ? addresses(null) : open(p))}
         query={filter.q ?? ''}
-        pin={pin}
+        pin={book.selected?.pin ?? pin}
         count={bag.reduce((n, x) => n + x.quantity, 0)}
         loggedIn={!!session?.user}
       />
@@ -346,6 +366,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
       </main>
       {panel && !paying && (
         <Dialog
+          key={panel}
           title={titles[panel]}
           onClose={() => {
             if (!busy) open(null);
@@ -361,26 +382,23 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
             </div>
           )}
           {panel === 'location' && (
-            <form
-              className="grid gap-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                update({ pin: String(new FormData(e.currentTarget).get('pin')) });
+            <GuestPin
+              initial={pin}
+              save={(pin) => {
+                update({ pin });
                 open(null);
               }}
-            >
-              <label>
-                Indian PIN code
-                <input
-                  name="pin"
-                  required
-                  pattern="[1-9][0-9]{5}"
-                  inputMode="numeric"
-                  defaultValue={pin}
-                />
-              </label>
-              <Button type="submit">Save postcode</Button>
-            </form>
+            />
+          )}
+          {panel === 'addresses' && session?.user && (
+            <AddressBook
+              book={book}
+              checkout={returnTo === 'checkout'}
+              pin={pin}
+              done={() => open(returnTo)}
+              busy={busy}
+              setBusy={setBusy}
+            />
           )}
           {panel === 'wishlist' && (
             <>
@@ -481,7 +499,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
               {authError && <p role="alert">{authError}</p>}
               {!session && !authError && <p>Loading…</p>}
               {session && !session.user && <Login demo={session.demo} onLogin={setUser} />}
-              {panel === 'account' && (
+              {panel === 'account' && !session?.user && (
                 <div className="py-2 md:hidden">
                   <button type="button" className="link" onClick={() => open('location')}>
                     {pin || 'Set postcode'}
@@ -492,6 +510,13 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                 (panel === 'account' ? (
                   <>
                     <p>{session.user.email}</p>
+                    <Button
+                      type="button"
+                      className="ghost w-full mt-4"
+                      onClick={() => addresses('account')}
+                    >
+                      My addresses
+                    </Button>
                     <div className="my-6">
                       <h3>Recent orders</h3>
                       {orders.length ? (
@@ -543,7 +568,8 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                     busy={busy}
                     submit={checkout}
                     demo={session.demo}
-                    pin={pin}
+                    book={book}
+                    manage={() => addresses('checkout')}
                   />
                 ))}
             </>

@@ -5,11 +5,10 @@ import {
   type Dimension,
   type ProductSetup,
 } from '@nivo/types';
-import { Button, Dialog } from '@nivo/ui';
+import { Button, Dialog, SearchSelect } from '@nivo/ui';
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { productsApi } from '@/api/products.api';
-import { SearchSelect } from '@/components/shared/search-select';
 
 export function AttributeDialog({
   initial,

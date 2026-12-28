@@ -1,11 +1,10 @@
 import { friendlyError } from '@nivo/api-client';
 import { filePrefix, type ProductMedia } from '@nivo/types';
-import { Button, Dialog, Photo } from '@nivo/ui';
+import { Button, Dialog, Photo, SearchSelect } from '@nivo/ui';
 import { ArrowLeft, ArrowRight, ImagePlus, Maximize2, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { inventoryApi } from '@/api/inventory.api';
 import { previewUrl } from '@/api/products.api';
-import { SearchSelect } from '@/components/shared/search-select';
 import { scopes } from '@/lib/products';
 import type { EditorProps } from '@/types/products';
 

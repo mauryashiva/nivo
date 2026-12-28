@@ -16,6 +16,7 @@ import { Products } from '@/adapters/database/postgres/products.repository';
 import { Assets } from '@/adapters/database/postgres/repositories';
 import { createApp } from '@/app';
 import { validate } from '@/config/environment';
+import { home, savedHome } from './address-fixture';
 
 test('gallery publishing, shared files, draft isolation, stale edits and checkout visibility', async (t) => {
   const app = await createApp(validate({ ...parse(readFileSync('.env.demo')), NODE_ENV: 'test' }, true));
@@ -72,10 +73,11 @@ test('gallery publishing, shared files, draft isolation, stale edits and checkou
   assert.equal((await call(`files/${first}`)).status, 404);
   assert.equal((await call(`admin/files/${first}`, undefined, 'DELETE')).status, 409);
   assert.equal((await save(doc, true)).status, 409);
+  const address = await savedHome(call('addresses', home));
   const order = () =>
     call('orders', {
       key: randomUUID(),
-      address: '123 Test Street, Mumbai',
+      address,
       items: [{ variantId: item.id, quantity: 1, price: item.price }],
     });
   assert.equal((await order()).status, 201);

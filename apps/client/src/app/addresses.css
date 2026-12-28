@@ -1,0 +1,110 @@
+.delivery-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  min-width: 0;
+}
+.delivery-form .full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.delivery-form input[readonly] {
+  background: var(--soft);
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+.address-kind,
+.address-default,
+.delivery-actions,
+.add-delivery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.delivery-form input:is([type="radio"], [type="checkbox"]) {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+.address-kind {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+.address-kind:has(:checked),
+.delivery-card[data-selected="true"] {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.delivery-card,
+.add-delivery {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
+}
+.add-delivery {
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+  justify-content: center;
+  font-weight: 750;
+}
+.add-delivery:hover {
+  background: var(--wash);
+}
+.address-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+}
+.delivery-actions {
+  border-top: 1px solid var(--line);
+  margin: 12px 0 -9px;
+  gap: 0 18px;
+  flex-wrap: wrap;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+.delivery-actions button {
+  min-height: 44px;
+}
+.delivery-actions button:hover {
+  text-decoration: underline;
+}
+@media (max-width: 479px) {
+  .delivery-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .delivery-form .address-kind {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1049px) {
+  .site-header .location.has-pin {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    min-height: 44px;
+  }
+  .location.has-pin small,
+  .location.has-pin span svg {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .header-inner:has(.location.has-pin) .search {
+    width: calc(100% - 92px);
+  }
+  .location.has-pin {
+    order: 4;
+    margin-left: auto;
+  }
+}

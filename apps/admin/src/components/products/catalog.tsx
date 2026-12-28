@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { ProductAction, ProductPage, ProductRow, ProductSetup } from '@nivo/types';
-import { Button, Dialog, money, Photo } from '@nivo/ui';
+import { Button, Dialog, money, Photo, SearchSelect } from '@nivo/ui';
 import {
   Archive,
   Copy,
@@ -17,7 +17,6 @@ import {
 import { useEffect, useState } from 'react';
 import { previewUrl, productsApi, storefrontUrl } from '@/api/products.api';
 import { Pager } from '@/components/shared/pager';
-import { SearchSelect } from '@/components/shared/search-select';
 import { productPages } from '@/types/products';
 
 export function CatalogList({ setup }: { setup: ProductSetup }) {

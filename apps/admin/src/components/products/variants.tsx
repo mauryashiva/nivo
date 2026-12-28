@@ -1,10 +1,9 @@
 import type { Dimension, EditableVariant, ProductSetup } from '@nivo/types';
 import { variantScope } from '@nivo/types';
-import { Button, Dialog } from '@nivo/ui';
+import { Button, Dialog, SearchSelect } from '@nivo/ui';
 import { Images, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { AttributeDialog } from '@/components/products/attributes';
-import { SearchSelect } from '@/components/shared/search-select';
 import { describe, generate } from '@/lib/products';
 import type { EditorProps } from '@/types/products';
 

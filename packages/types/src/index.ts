@@ -1,3 +1,4 @@
+export * from './addresses';
 export * from './admin';
 export * from './products';
 
@@ -73,7 +74,7 @@ export const orderRequest = z
       )
       .min(1)
       .max(50),
-    address: z.string().trim().min(12).max(500),
+    address: z.strictObject({ id: z.uuid(), revision: z.number().int().positive() }),
   })
   .refine((x) => new Set(x.items.map((i) => i.variantId)).size === x.items.length);
 export type OrderRequest = z.infer<typeof orderRequest>;

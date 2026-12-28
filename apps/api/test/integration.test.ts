@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import type { Catalog, Product } from '@nivo/types';
+import { type Catalog, deliverySnapshot, type Product, streetLine } from '@nivo/types';
 import { parse } from 'dotenv';
 import { authProvider, storageProvider } from '@/adapters/providers.module';
 import { createApp } from '@/app';
 import { validate } from '@/config/environment';
+import { home, savedHome } from './address-fixture';
 
 const env = parse(readFileSync('.env.demo'));
 test('provider settings fail closed, secrets are never included in error text', () => {
@@ -82,6 +83,41 @@ test('Nest with real PostgreSQL schema, scoped sessions, files and atomic orders
   assert.equal(catalog.products[0]?.variants.length, 27);
   assert.equal(((await (await call('catalog?category=fashion')).json()) as Catalog).total, 4);
   const buyer = await login('shopper@example.test');
+  const other = await login('admin@example.test');
+  assert.equal((await call('addresses')).status, 401);
+  assert.equal((await call('addresses/pin/999999')).status, 400);
+  assert.ok((await (await call('addresses/pin/401209')).json())[0].areas.includes('Achole'));
+  const legacy = { ...home, street: 'Sample Street', area: 'Mira Road' };
+  assert.equal(streetLine(legacy), home.street);
+  assert.equal(streetLine({ ...home, area: 'Mira Road' }), home.street);
+  assert.equal(deliverySnapshot(legacy), deliverySnapshot(home));
+  for (const fields of [
+    { phone: '999' },
+    { pin: '40110' },
+    { state: 'Delhi' },
+    { area: 'Missing' },
+    { street: '  ' },
+    { district: 'Mumbai' },
+  ]) {
+    assert.equal((await call('addresses', 'POST', buyer, { ...home, ...fields })).status, 400);
+  }
+  const address = await savedHome(call('addresses', 'POST', buyer, home));
+  const path = `addresses/${address.id}`;
+  assert.deepEqual(await (await call('addresses', 'GET', other)).json(), []);
+  assert.equal((await call(path, 'DELETE', other)).status, 404);
+  assert.equal((await call(path, 'PATCH', other, { ...home, revision: 1 })).status, 404);
+  assert.equal((await call(`${path}/default`, 'PATCH', other)).status, 404);
+  const office = await savedHome(
+    call('addresses', 'POST', buyer, { ...home, kind: 'Office', isDefault: true }),
+  );
+  const list = async () =>
+    (await (await call('addresses', 'GET', buyer)).json()) as { id: string; isDefault: boolean }[];
+  assert.deepEqual(
+    (await list()).filter((a) => a.isDefault).map((a) => a.id),
+    [office.id],
+  );
+  assert.equal((await call(`${path}/default`, 'PATCH', buyer)).status, 200);
+  assert.equal((await list())[0]?.id, address.id);
   const signed = await call('admin/auth/login', 'POST', '', {
     identifier: 'admin',
     password: 'demo-only-admin',
@@ -103,16 +139,28 @@ test('Nest with real PostgreSQL schema, scoped sessions, files and atomic orders
   assert.equal((await call(route, 'PATCH', admin, change)).status, 409);
   const order = {
     key: randomUUID(),
-    address: '1 Test Street, Localtown',
+    address,
     items: [{ variantId: 'phone-1', price: 120000, quantity: 1 }],
   };
   const invalid = { ...order, items: [...order.items, { variantId: 'shirt-1', quantity: 1, price: 1 }] };
+  assert.equal((await call('orders', 'POST', other, order)).status, 409);
   assert.equal((await call('orders', 'POST', buyer, invalid)).status, 409);
   const pair = [order, { ...order, key: randomUUID() }];
   const race = await Promise.all(pair.map((body) => call('orders', 'POST', buyer, body)));
   assert.deepEqual(race.map((r) => r.status).sort(), [201, 409]);
   const again = await call('orders', 'POST', buyer, pair[race.findIndex((r) => r.status === 201)]);
   assert.equal(again.status, 201);
+  assert.equal(
+    (await call(path, 'PATCH', buyer, { ...home, house: 'Flat 5', revision: 1 })).status,
+    200,
+  );
+  assert.equal((await call(path, 'PATCH', buyer, { ...home, revision: 1 })).status, 409);
+  assert.equal((await call(path, 'DELETE', buyer)).status, 200);
+  assert.equal((await list())[0]?.isDefault, true);
+  assert.match(
+    (await (await call('admin/orders', 'GET', admin)).json())[0].address,
+    /Flat 3.*Mira Road.*401107.*9876543210/,
+  );
   assert.equal((await (await call('orders', 'GET', buyer)).json()).length, 1);
   assert.equal((await call('orders', 'GET', admin)).status, 401);
   assert.equal((await (await call('admin/orders', 'GET', admin)).json()).length, 1);

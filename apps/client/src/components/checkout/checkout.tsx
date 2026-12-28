@@ -1,22 +1,27 @@
 import { friendlyError } from '@nivo/api-client';
+import type { OrderRequest } from '@nivo/types';
 import { Button, money } from '@nivo/ui';
 import { Banknote, CreditCard, LockKeyhole } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { paymentsApi } from '@/api/payments.api';
+import { AddressDetails, AddressStatus } from '@/components/addresses/address-book';
+import type { AddressBookState } from '@/components/addresses/use-addresses';
 import type { Line } from '@/types/store';
 
 export function Checkout({
   lines,
-  pin,
+  book,
+  manage,
   demo,
   busy,
   submit,
 }: {
   lines: Line[];
-  pin: string;
+  book: AddressBookState;
+  manage: () => void;
   demo: boolean;
   busy: boolean;
-  submit: (address: string, online: boolean) => void;
+  submit: (address: OrderRequest['address'], online: boolean) => void;
 }) {
   const [methods, setMethods] = useState<Awaited<ReturnType<typeof paymentsApi.methods>>>();
   const [online, select] = useState(false);
@@ -38,29 +43,36 @@ export function Checkout({
       active = false;
     };
   }, []);
+  const { selected } = book;
   const total = lines.reduce((sum, l) => sum + l.quantity * l.variant.price, 0);
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (methods && (online ? methods.online : methods.cod))
-          submit(String(new FormData(e.currentTarget).get('address')), online);
+        if (selected && methods && (online ? methods.online : methods.cod))
+          submit({ id: selected.id, revision: selected.revision }, online);
       }}
     >
-      <label>
-        Full delivery address with PIN code
-        <textarea
-          name="address"
-          autoComplete="street-address"
-          rows={3}
-          minLength={12}
-          maxLength={500}
-          defaultValue={pin}
-          disabled={busy}
-          required
-        />
-      </label>
+      <div className="flex items-center justify-between">
+        <h3>Delivery address</h3>
+        {selected && (
+          <button type="button" className="link" disabled={busy} onClick={manage}>
+            Change
+          </button>
+        )}
+      </div>
+      {book.loading || book.error ? (
+        <AddressStatus book={book} />
+      ) : selected ? (
+        <div className="delivery-card">
+          <AddressDetails address={selected} />
+        </div>
+      ) : (
+        <button type="button" className="add-delivery" onClick={manage}>
+          Add delivery address
+        </button>
+      )}
       <div className="grid gap-2">
         <h3>Order summary</h3>
         {lines.map((line) => (
@@ -105,7 +117,7 @@ export function Checkout({
       {(demo || (online && methods?.mode === 'test')) && (
         <p className="muted text-sm">Test order only. No real payment or delivery.</p>
       )}
-      <Button type="submit" disabled={busy || !(methods?.cod || methods?.online)}>
+      <Button type="submit" disabled={busy || !selected || !(methods?.cod || methods?.online)}>
         {online && <LockKeyhole size={16} />}
         {busy ? 'Processing…' : online ? 'Pay now' : 'Place order'} · {money(total)}
       </Button>

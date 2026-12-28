@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import type { Adjustment, Asset, CatalogQuery, Order, OrderRequest, Product, User } from '@nivo/types';
 import { variantScope } from '@nivo/types';
+import { orderAddress } from '@/adapters/database/postgres/addresses.repository';
 import type { Database } from '@/adapters/database/postgres/connection';
 import {
   catalogProjection,
@@ -170,8 +171,9 @@ export class Orders implements OrderRepository {
   constructor(private readonly db: Database) {}
   place(userId: string, order: OrderRequest, hold?: Hold) {
     return this.db.transaction(async (tx) => {
-      const { key, items, address } = order;
+      const { key, items } = order;
       await tx.rows('select pg_advisory_xact_lock(hashtext($1))', [userId]);
+      const address = await orderAddress(tx, userId, order.address);
       const [existing] = await tx.rows<Order & { matches: boolean }>(
         `select ${receipt},(items=$3::jsonb and address=$4) matches from commerce.orders where account_id=$1 and request_key=$2`,
         [userId, key, JSON.stringify(items), address],

@@ -2,7 +2,9 @@ export * from './account';
 export * from './appearance';
 export * from './gallery';
 export * from './matches-search';
+export * from './phone-field';
 export * from './primitives';
+export * from './search-select';
 export const money = (paise: number) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',

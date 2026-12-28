@@ -7,6 +7,7 @@ import { parse } from 'dotenv';
 import { createApp } from '@/app';
 import { validate } from '@/config/environment';
 import { PaymentRepository } from '@/modules/payments/payments.port';
+import { home, savedHome } from './address-fixture';
 
 test('online checkout authenticates captures, handles replay, late payments, refunds and disabled methods', async (t) => {
   const secret = randomUUID(),
@@ -68,7 +69,7 @@ test('online checkout authenticates captures, handles replay, late payments, ref
   assert.ok(v);
   const input = {
     key: randomUUID(),
-    address: 'Sample street, Mumbai 400001',
+    address: await savedHome(call('addresses', home, buyer)),
     items: [{ variantId: v.id, price: v.price, quantity: 1 }],
   };
   const start = async () => {

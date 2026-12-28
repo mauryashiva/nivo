@@ -69,23 +69,6 @@
 .login .icon {
   top: 3px;
 }
-.phone-field {
-  position: relative;
-}
-.phone-field span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  border-right: 1px solid var(--line);
-  padding-right: 12px;
-}
-.phone-field input {
-  padding-left: 96px;
-}
 .profile-names {
   display: grid;
   gap: 12px;

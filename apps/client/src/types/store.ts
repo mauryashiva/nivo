@@ -2,7 +2,15 @@ import type { Catalog, Product, Variant } from '@nivo/types';
 export type Line = { productId: string; name: string; variant: Variant; quantity: number };
 export type Saved = { id: string; name: string; image: string; price: number };
 export type Panel =
-  'categories' | 'account' | 'bag' | 'wishlist' | 'checkout' | 'location' | 'receipt' | 'payment';
+  | 'addresses'
+  | 'categories'
+  | 'account'
+  | 'bag'
+  | 'wishlist'
+  | 'checkout'
+  | 'location'
+  | 'receipt'
+  | 'payment';
 export type Selection = {
   q?: string;
   category?: string;
