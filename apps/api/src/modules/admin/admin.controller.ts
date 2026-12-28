@@ -11,7 +11,6 @@ import {
   Query,
   Req,
   Res,
-  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -127,10 +126,16 @@ export class AdminController {
   }
   @Get('files/:id') async preview(@Req() req: AdminRequest, @Param('id') fileId: string) {
     const file = await this.files.find(z.uuid().parse(fileId), { adminId: req.admin.id });
-    return new StreamableFile(await this.files.read(file), { type: file.mime, length: file.size });
+    return this.files.download(file);
   }
   @Post('files') upload(@Req() req: AdminRequest) {
     return this.files.upload({ adminId: req.admin.id }, 'product', req.body);
+  }
+  @Post('files/uploads') plan(@Req() req: AdminRequest, @Body('size') size: unknown) {
+    return this.files.plan({ adminId: req.admin.id }, 'product', size);
+  }
+  @Post('files/uploads/:id') complete(@Req() req: AdminRequest, @Param('id') fileId: string) {
+    return this.files.complete({ adminId: req.admin.id }, z.uuid().parse(fileId));
   }
   @Delete('files/:id') async remove(@Req() req: AdminRequest, @Param('id') fileId: string) {
     await this.files.remove(z.uuid().parse(fileId), { adminId: req.admin.id });

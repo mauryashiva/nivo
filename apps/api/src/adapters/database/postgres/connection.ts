@@ -21,10 +21,14 @@ function query(client: Pool | PoolClient): Query {
     },
   };
 }
-export function connect(config: Exclude<Settings['db'], { DATABASE_PROVIDER: 'embedded' }>): Database {
+export function connect(
+  config: Exclude<Settings['db'], { DATABASE_PROVIDER: 'embedded' }>,
+  onPool?: (pool: Pool) => void,
+): Database {
   const pool = new Pool({
     connectionString: config.DATABASE_URL,
     max: config.DATABASE_POOL_SIZE,
+    idleTimeoutMillis: 5000,
     connectionTimeoutMillis: config.DATABASE_CONNECT_TIMEOUT_MS,
     statement_timeout: 12000,
     ssl: config.DATABASE_TLS
@@ -37,6 +41,7 @@ export function connect(config: Exclude<Settings['db'], { DATABASE_PROVIDER: 'em
       : false,
   });
   pool.on('error', () => console.error('PostgreSQL connection lost'));
+  onPool?.(pool);
   return {
     ...query(pool),
     onModuleDestroy: () => pool.end(),

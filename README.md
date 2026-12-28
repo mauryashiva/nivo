@@ -65,6 +65,8 @@ Use `@/` within each app and `@nivo/*` for shared packages. Shared TypeScript co
 
 ## Checks and deployment
 
+For all three apps on Vercel, use the [Vercel deployment guide](docs/vercel.md). It covers the database migration, project roots, environment variables, scheduled jobs and upload checks.
+
 - `pnpm lint` checks formatting, imports and lint rules. `pnpm format` applies safe fixes.
 - `pnpm typecheck` checks workspace packages and applications.
 - `pnpm test` exercises Nest over HTTP, embedded PostgreSQL, configuration validation, the real Supabase SDK against a local HTTP fixture and local disk storage.

@@ -1,9 +1,9 @@
 import { ApiError, request } from '@nivo/api-client';
 import type { AdminDirectory, AdminSession, AdminSummary, AdminUser, Order } from '@nivo/types';
 
-export async function adminRequest<T>(path: string, method = 'GET', body?: unknown) {
+export async function adminRequest<T>(path: string, method = 'GET', body?: unknown, timeoutMs?: number) {
   try {
-    return await request<T>(`admin/${path}`, method, body);
+    return await request<T>(`admin/${path}`, method, body, '', timeoutMs);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401 && path !== 'auth/login')
       window.dispatchEvent(new Event('admin-expired'));

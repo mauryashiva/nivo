@@ -20,6 +20,8 @@ import { AuthService } from '@/modules/auth/auth.service';
 import { CatalogController } from '@/modules/catalog/catalog.controller';
 import { FilesController } from '@/modules/files/files.controller';
 import { StorageService } from '@/modules/files/storage.service';
+import { JobsController } from '@/modules/jobs/jobs.controller';
+import { JobsService } from '@/modules/jobs/jobs.service';
 import { OrdersController } from '@/modules/orders/orders.controller';
 import { AdminPaymentsController, PaymentsController } from '@/modules/payments/payments.controller';
 import { PaymentsService } from '@/modules/payments/payments.service';
@@ -42,12 +44,14 @@ export async function createApp(settings: Settings) {
         AddressesController,
         CatalogController,
         OrdersController,
+        JobsController,
         PaymentsController,
         AdminPaymentsController,
         FilesController,
       ],
       providers: [
         CleanupService,
+        JobsService,
         PaymentsService,
         AdminGuard,
         AdminService,
@@ -63,6 +67,7 @@ export async function createApp(settings: Settings) {
     },
   );
   app.setGlobalPrefix('api');
+  if (settings.vercel) app.set('trust proxy', 1);
   app.use(helmet());
   app.use('/api/art', express.static(resolve('public/art'), { maxAge: '1d', index: false }));
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -105,7 +110,7 @@ export async function createApp(settings: Settings) {
 }
 export async function serve(settings: Settings) {
   const app = await createApp(settings);
-  app.enableShutdownHooks();
+  if (!settings.serverless) app.enableShutdownHooks();
   await app.listen(settings.PORT, settings.HOST);
   Logger.log(`API listening on port ${settings.PORT}${settings.demo ? ' (disposable local demo)' : ''}`);
 }

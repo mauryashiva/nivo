@@ -3,11 +3,14 @@ import { gunzipSync } from 'node:zlib';
 import { BadRequestException } from '@nestjs/common';
 import { type AddressInput, type PostalDistrict, pinCode } from '@nivo/types';
 
-const directory: Record<string, PostalDistrict[]> = JSON.parse(
-  gunzipSync(readFileSync('data/india-pincodes.json.gz')).toString('utf8'),
-);
+let directory: Record<string, PostalDistrict[]> | undefined;
 export function postalDistricts(pin: string) {
-  const groups = directory[pinCode.parse(pin)];
+  const code = pinCode.parse(pin);
+  // Pay the decompression cost only on instances serving an address lookup.
+  directory ??= JSON.parse(
+    gunzipSync(readFileSync('data/india-pincodes.json.gz')).toString('utf8'),
+  ) as Record<string, PostalDistrict[]>;
+  const groups = directory[code];
   if (!groups) throw new BadRequestException('PIN code not found. Check all six digits.');
   return groups;
 }

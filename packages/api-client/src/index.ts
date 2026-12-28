@@ -7,13 +7,19 @@ export class ApiError extends Error {
     super(message);
   }
 }
-export async function request<T>(path: string, method = 'GET', body?: unknown, origin = ''): Promise<T> {
+export async function request<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  origin = '',
+  timeoutMs = 15000,
+): Promise<T> {
   const binary = body instanceof Blob;
   const response = await fetch(`${origin}/api/${path}`, {
     method,
     cache: 'no-store',
     credentials: 'same-origin',
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       'x-nivo-request': '1',
       ...(body ? { 'content-type': binary ? 'application/octet-stream' : 'application/json' } : {}),

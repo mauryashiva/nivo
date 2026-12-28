@@ -16,6 +16,7 @@ async function roundTrip(storage: ObjectStorage) {
   const data = Buffer.from('example');
   await storage.put(key, data, 'image/png');
   assert.deepEqual(await storage.get(key), data);
+  if (storage.stream) await assert.rejects(storage.get(key, data.length - 1));
   await storage.delete(key);
   await assert.rejects(storage.get(key));
 }
@@ -43,6 +44,13 @@ test('local disk and Supabase storage use the same contract, auth uses only the 
           user: { email: 'shopper@example.test', id: 'auth-subject' },
         }),
       );
+      return;
+    }
+    if (
+      secret === 'server-test' &&
+      url.pathname === '/storage/v1/object/upload/sign/products/staging/test'
+    ) {
+      res.end(JSON.stringify({ url: '/object/upload/sign/products/staging/test?token=temporary' }));
       return;
     }
     const prefix = '/storage/v1/object/products';
@@ -98,7 +106,12 @@ test('local disk and Supabase storage use the same contract, auth uses only the 
     password: randomUUID(),
   });
   assert.equal(user.subject, 'auth-subject');
-  await roundTrip(storageProvider(settings));
+  const remote: ObjectStorage = storageProvider(settings);
+  assert.equal(
+    await remote.signedUpload?.('staging/test'),
+    `${env.SUPABASE_URL}/storage/v1/object/upload/sign/products/staging/test?token=temporary`,
+  );
+  await roundTrip(remote);
   const path = await mkdtemp(join(tmpdir(), 'nivo-'));
   t.after(() => rmdir(path));
   const local = storageProvider(

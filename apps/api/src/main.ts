@@ -1,3 +1,5 @@
+// Vercel identifies the Nest entrypoint by its direct import of the framework.
+import '@nestjs/core';
 import { serve } from '@/app';
 import { readSettings } from '@/config/environment';
 

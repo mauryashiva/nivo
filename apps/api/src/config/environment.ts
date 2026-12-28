@@ -56,7 +56,7 @@ const storage = z.discriminatedUnion('STORAGE_PROVIDER', [
   z.object({ STORAGE_PROVIDER: z.literal('memory') }),
   z.object({ STORAGE_PROVIDER: z.literal('local'), LOCAL_STORAGE_PATH: text.refine(isAbsolute) }),
 ]);
-function checked<T>(schema: z.ZodType<T>, env: NodeJS.ProcessEnv, label: string): T {
+function checked<T>(schema: z.ZodType<T>, env: unknown, label: string): T {
   const result = schema.safeParse(env);
   if (!result.success)
     throw new Error(
@@ -65,7 +65,23 @@ function checked<T>(schema: z.ZodType<T>, env: NodeJS.ProcessEnv, label: string)
   return result.data;
 }
 export function validate(env: NodeJS.ProcessEnv, demo = false) {
-  const app = checked(core, env, 'application');
+  const vercel = env.VERCEL === '1';
+  const runtime = checked(
+    z.enum(['server', 'serverless']),
+    env.API_RUNTIME ?? (vercel ? 'serverless' : 'server'),
+    'API_RUNTIME',
+  );
+  if (vercel && (demo || runtime !== 'serverless')) throw new Error('Invalid Vercel runtime');
+  const serverless = runtime === 'serverless';
+  const cronSecret = serverless
+    ? checked(z.string().regex(/^[A-Za-z0-9_-]{32,}$/), env.CRON_SECRET, 'CRON_SECRET')
+    : undefined;
+  const app = checked(
+    core,
+    serverless ? { HOST: '0.0.0.0', PORT: '3000', NODE_ENV: 'production', ...env } : env,
+    'application',
+  );
+  if (vercel && app.NODE_ENV !== 'production') throw new Error('Vercel requires NODE_ENV=production');
   if (!app.COD_ENABLED && !app.ONLINE_PAYMENT_ENABLED) throw new Error('Enable a payment method');
   const gateway = app.ONLINE_PAYMENT_ENABLED
     ? checked(
@@ -90,6 +106,8 @@ export function validate(env: NodeJS.ProcessEnv, demo = false) {
   const db = checked(database, env, 'DATABASE_PROVIDER / PostgreSQL');
   const identity = checked(auth, env, 'AUTH_PROVIDER');
   const files = checked(storage, env, 'STORAGE_PROVIDER');
+  if (serverless && (files.STORAGE_PROVIDER === 'local' || demo))
+    throw new Error('Invalid serverless storage or demo configuration');
   const admin = checked(
     adminAuth,
     demo ? { ...env, ADMIN_JWT_SECRET: randomBytes(48).toString('base64url') } : env,
@@ -118,11 +136,26 @@ export function validate(env: NodeJS.ProcessEnv, demo = false) {
       [...app.WEB_ORIGINS, env.SUPABASE_URL].some((url) => url && !url.startsWith('https://')))
   )
     throw new Error('Production requires TLS');
-  return { ...app, admin, db, identity, files, gateway, demo: dev.every(Boolean) };
+  return {
+    ...app,
+    admin,
+    db,
+    identity,
+    files,
+    gateway,
+    demo: dev.every(Boolean),
+    serverless,
+    vercel,
+    cronSecret,
+  };
 }
 export type Settings = ReturnType<typeof validate>;
 export const SETTINGS = Symbol('validated application settings');
 export function readSettings() {
+  if (process.env.VERCEL === '1') {
+    if (process.env.COMMERCE_DEMO === 'true') throw new Error('Demo disabled on Vercel');
+    return validate(process.env);
+  }
   const demo = process.env.COMMERCE_DEMO === 'true';
   if (demo && process.env.NODE_ENV === 'production') throw new Error('Demo disabled in production');
   if (demo) return validate(parse(readFileSync('.env.demo')), true);

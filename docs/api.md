@@ -56,6 +56,14 @@ An inventory edit sends the previous snapshot alongside the new values. The API 
 
 ## Uploads
 
+For a large file, ask for an upload plan before sending bytes. Use the same signed-in account for the plan and completion.
+
+1. Send `POST /api/admin/files/uploads` with `{ "size": 5242880 }` for product images, or `POST /api/files/uploads` with `{ "kind": "avatar", "size": 5242880 }` for a customer file. Size is in bytes.
+2. If `direct` is false, use the ordinary binary upload below. If true, send the file by HTTP PUT to the returned `url` with the file's content type. Omit credentials, application headers and cookies. Keep the signed URL private.
+3. After a successful PUT, send an empty JSON object by POST to the same planning path with `/<id>` appended. The API validates the staged object and returns the final asset. Only the final asset ID belongs in the product or account. If completion fails, start with a new ticket.
+
+For the two scheduled GET routes, see [serverless operations](vercel.md#4-deploy-and-verify).
+
 In the product editor store each uploaded ID as `/api/files/<id>` in the ordered media array. Use `all`, `option:<name>=<value>` or `variant:<id>` for its scope. The preview URL uses `/api/admin/files/<id>` until publication. Removing a gallery entry detaches that reference on save. The cleanup worker checks both drafts and published references before deleting expired uploads and retries failed storage deletions.
 
 Send raw bytes with `Content-Type: application/octet-stream`. The API generates the object ID. Pass the returned `id` as `fileId` in the variant adjustment. The original filename stays on the client. Images can be JPEG, PNG or WebP. File sizes are bounded by `UPLOAD_MAX_BYTES`. Asset deletion returns a conflict while a variant still references a file.

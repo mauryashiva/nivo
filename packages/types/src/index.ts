@@ -60,6 +60,7 @@ export const adjustment = z
 export type Adjustment = z.infer<typeof adjustment>;
 export const fileKind = z.enum(['product', 'avatar', 'document', 'video']);
 export type FileKind = z.infer<typeof fileKind>;
+export type UploadPlan = { direct: false } | { direct: true; id: string; url: string };
 export type Asset = { id: string; owner: string; kind: FileKind; mime: string; size: number };
 export const orderRequest = z
   .strictObject({

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nestjs",
+  "buildCommand": "pnpm --filter @nivo/types build && pnpm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "dist/main.js": { "maxDuration": 300, "includeFiles": "{data/india-pincodes.json.gz,public/art/**}" }
+  },
+  "crons": [
+    { "path": "/api/jobs/payments", "schedule": "* * * * *" },
+    { "path": "/api/jobs/cleanup", "schedule": "*/15 * * * *" }
+  ]
+}

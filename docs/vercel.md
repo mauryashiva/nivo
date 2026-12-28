@@ -1,0 +1,68 @@
+# Deploy Nivo on Vercel
+
+Use three Vercel projects connected to the same Git repository. The NestJS API runs as one Node.js function. Supabase continues to store the database, customer identities and files. Admin sign-in still uses Nivo's own JWTs.
+
+## 1. Prepare the workspace
+
+- Choose Node.js 24.x for each project. Enable **Include source files outside of the Root Directory** for the shared pnpm packages. Use [Corepack](https://vercel.com/docs/package-managers) with `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pnpm version pinned at the workspace root.
+- Use stable HTTPS names. The examples below are placeholders. The default Vercel domains work too.
+- Keep Vercel system environment variables enabled. Use separate preview data and secrets, and keep preview origins out of production.
+- Choose an API region close to the database. Leave the API framework and build settings in [vercel.json](../apps/api/vercel.json).
+
+| Project | Root directory | Framework | Build command |
+| --- | --- | --- | --- |
+| nivo-api | `apps/api` | NestJS | Defined in `vercel.json` |
+| nivo-admin | `apps/admin` | Next.js | `pnpm --filter @nivo/types build && pnpm run build` |
+| nivo-client | `apps/client` | Next.js | `pnpm --filter @nivo/types build && pnpm run build` |
+
+The API builds the shared types and compiles TypeScript with decorator metadata and resolved aliases. [Vercel's NestJS integration](https://vercel.com/docs/frameworks/backend/nestjs) starts the compiled entry point. The function includes the Indian PIN directory and sample product images.
+
+**Plan requirement.** The checked-in schedules need [Vercel Pro or Enterprise](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing). Hobby rejects these schedules during deployment. If you use another scheduler, remove the `crons` array before deploying and configure both authenticated GET requests from section 4 at the same frequencies. Never leave payment reconciliation unscheduled.
+
+## 2. Prepare the database once
+
+Back up the target database. Confirm the restricted runtime role `commerce_app` already exists and both local database URLs point to the intended Nivo database. Use the [provider guide](providers.md) for fresh installations. From the repository root run `pnpm db:migrate` once with the schema owner's URL in your private local API environment. This applies all pending migrations, including [job leases and upload tickets](../apps/api/supabase/migrations/20261228163000_serverless_operations.sql). Existing stores do not need a seed. Keep migration credentials out of Vercel.
+
+## 3. Configure each project
+
+Use [apps/api/.env.example](../apps/api/.env.example) for the complete list of backend settings. Add values to the API project's environment. Omit local host, port, demo flags, local storage paths and migration credentials. Set the following values for production, replacing the example origins.
+
+```dotenv
+NODE_ENV=production
+API_RUNTIME=serverless
+WEB_ORIGINS=https://shop.example.com,https://admin.example.com
+ADMIN_ORIGINS=https://admin.example.com
+DATABASE_PROVIDER=supabase
+DATABASE_TLS=true
+DATABASE_POOL_SIZE=3
+AUTH_PROVIDER=supabase
+STORAGE_PROVIDER=supabase
+ADMIN_AUTH_PROVIDER=custom-jwt
+```
+
+- Use a limited `DATABASE_URL` from the [Supabase transaction pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) for runtime traffic. Keep the pool small per instance and monitor connections. Use the session pooler or direct connection for migrations.
+- Add the existing Supabase URL, publishable key, secret key and private bucket. Set the bucket file size limit to match `UPLOAD_MAX_BYTES`. Keep the session and admin lifetimes, admin JWT secret and upload limit from the API environment.
+- Generate a separate `CRON_SECRET` locally with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Save it as a sensitive API variable. Never put this value in a URL or frontend setting. Redeploy after rotating it.
+- For cash on delivery only, set `COD_ENABLED=true` and `ONLINE_PAYMENT_ENABLED=false`. For live online checkout, follow [Razorpay setup](payments.md) and use the API project's direct URL ending in `/api/payments/webhook`. Production rejects test keys. Confirm webhook delivery and automatic capture before accepting orders. Settle pending transactions before disabling an active gateway.
+- In **both Next.js projects**, set `API_ORIGIN=https://api.example.com` without a path or trailing slash. In **admin** also set `NEXT_PUBLIC_STOREFRONT_URL=https://shop.example.com`. Browser calls use the existing same-origin rewrites. Rebuild both frontends after changing origins.
+
+## 4. Deploy and verify
+
+Deploy the API first, then admin and client. Check production access for the frontends, server callbacks and scheduler. Stop any old timer-based worker connected to the same production database.
+
+| Production GET path | Frequency | Purpose |
+| --- | --- | --- |
+| `/api/jobs/payments` | Every minute | Check expired payment holds and pending refunds |
+| `/api/jobs/cleanup` | Every 15 minutes | Delete unused product files and expired staging objects |
+
+[Vercel Cron](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs) sends `Authorization: Bearer <CRON_SECRET>` to the production deployment. A request without the token should return 401. Check the first scheduled invocations for HTTP 200. A response with `skipped: true` means another invocation holds the job lease. Leases expire after six minutes if a function stops unexpectedly. Each job stops starting items after 210 seconds within the configured 300-second budget. Monitor failures, payment backlogs, storage cleanup and function timeouts. The built-in NestJS rate limiter is per instance. Configure shared ingress rate limits for sign-in, signup and upload endpoints.
+
+Check `/api/catalog`, `/api/addresses/pin/401209`, customer and admin sign-in, and a draft image preview using a file above 4 MiB. Verify checkout and webhook retries in an isolated environment before launch.
+
+### File handling
+
+Small uploads keep the existing API. For files above 4 MiB, admin requests a single-use ticket and sends the bytes straight to a private staging path using a [signed URL](https://supabase.com/docs/reference/javascript/file-buckets-createsigneduploadurl). This keeps large request bodies out of [Vercel Functions](https://vercel.com/docs/functions/limitations). The API accepts finalization for 20 minutes, checks the account, size and file signature, and writes a new private object. Staging objects become eligible for deletion after three hours. Downloads stream through the existing access checks. Keep signed URLs private.
+
+### Local development
+
+`pnpm dev` and `pnpm demo` retain in-process scheduling and ordinary uploads. Vercel selects serverless mode automatically. To simulate it outside Vercel use `API_RUNTIME=serverless` with a dedicated test database, remote storage and a fresh cron secret. Trigger both jobs manually or with a scheduler. Embedded demo storage and local disk are disabled in serverless mode.

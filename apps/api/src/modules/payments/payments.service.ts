@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  type OnModuleDestroy,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import type { Confirmation, Methods, OrderRequest, PaymentSession, RefundInput } from '@nivo/types';
 import { ProviderFailure } from '@/common/errors';
 import { SETTINGS, type Settings } from '@/config/environment';
@@ -19,22 +11,13 @@ import {
 import { OrderRepository } from '@/modules/ports';
 
 @Injectable()
-export class PaymentsService implements OnModuleInit, OnModuleDestroy {
+export class PaymentsService {
   constructor(
     @Inject(PaymentGateway) private readonly gateway: PaymentGateway | null,
     @Inject(PaymentRepository) readonly repo: PaymentRepository,
     @Inject(OrderRepository) private readonly orders: OrderRepository,
     @Inject(SETTINGS) private readonly settings: Settings,
   ) {}
-  private timer?: NodeJS.Timeout;
-  private running = false;
-  onModuleInit() {
-    this.timer = setInterval(() => void this.sweep(), 60000);
-    this.timer.unref();
-  }
-  onModuleDestroy() {
-    clearInterval(this.timer);
-  }
   async methods(input?: Switches): Promise<Methods> {
     const codAvailable = this.settings.COD_ENABLED;
     const onlineAvailable = !!this.gateway && this.settings.ONLINE_PAYMENT_ENABLED;
@@ -122,36 +105,31 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     }
     return { ok: true };
   }
-  async sweep() {
-    if (this.running) return;
-    this.running = true;
-    try {
-      for (const order of await this.repo.due()) {
+  async sweep(deadline: number) {
+    for (const order of await this.repo.due()) {
+      if (Date.now() >= deadline) break;
+      try {
+        if (order.gateway_order) {
+          const g = this.provider(order);
+          await this.repo.reconcile(order.id, await g.payments(order.gateway_order));
+        }
+      } catch {
+        Logger.warn('Payment check deferred until the next sweep', 'Payments');
+        continue;
+      }
+      await this.repo.release(order.id);
+    }
+    if (this.gateway) {
+      for (const row of await this.repo.pendingRefunds(this.gateway.mode)) {
+        if (Date.now() >= deadline) break;
         try {
-          if (order.gateway_order) {
-            const g = this.provider(order);
-            await this.repo.reconcile(order.id, await g.payments(order.gateway_order));
-          }
+          if (row.reference)
+            await this.repo.updateRefund(await this.gateway.refundStatus(row.reference));
+          else await this.refund({ id: row.id, paymentId: row.paymentId, amount: row.amount });
         } catch {
-          Logger.warn('Payment check deferred to webhook reconciliation', 'Payments');
-        }
-        await this.repo.release(order.id);
-      }
-      if (this.gateway) {
-        for (const row of await this.repo.pendingRefunds(this.gateway.mode)) {
-          try {
-            if (row.reference)
-              await this.repo.updateRefund(await this.gateway.refundStatus(row.reference));
-            else await this.refund({ id: row.id, paymentId: row.paymentId, amount: row.amount });
-          } catch {
-            Logger.warn('Refund needs reconciliation', 'Payments');
-          }
+          Logger.warn('Refund needs reconciliation', 'Payments');
         }
       }
-    } catch {
-      Logger.warn('Payment reconciliation could not complete', 'Payments');
-    } finally {
-      this.running = false;
     }
   }
 }

@@ -1,3 +1,4 @@
+import type { Readable } from 'node:stream';
 import type {
   Adjustment,
   Asset,
@@ -15,8 +16,10 @@ export abstract class IdentityProvider {
   abstract register(input: Credentials): Promise<void>;
 }
 export abstract class ObjectStorage {
+  signedUpload?(key: string): Promise<string>;
+  stream?(key: string): Promise<Readable>;
   abstract put(key: string, bytes: Buffer, mime: string): Promise<void>;
-  abstract get(key: string): Promise<Buffer>;
+  abstract get(key: string, maxBytes?: number): Promise<Buffer>;
   abstract delete(key: string): Promise<void>;
 }
 export abstract class AccountRepository {

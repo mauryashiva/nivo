@@ -4,6 +4,7 @@ import { SupabaseIdentity } from '@/adapters/auth/supabase';
 import { Addresses } from '@/adapters/database/postgres/addresses.repository';
 import { Admins } from '@/adapters/database/postgres/admin.repository';
 import { connect } from '@/adapters/database/postgres/connection';
+import { Operations } from '@/adapters/database/postgres/operations.repository';
 import { Payments } from '@/adapters/database/postgres/payments.repository';
 import { Products } from '@/adapters/database/postgres/products.repository';
 import { Accounts, Assets, Catalog, Orders } from '@/adapters/database/postgres/repositories';
@@ -15,6 +16,7 @@ import { SETTINGS, type Settings } from '@/config/environment';
 import { AddressRepository } from '@/modules/addresses/address.port';
 import { AdminRepository, AdminTokens } from '@/modules/admin/admin.ports';
 import { ProductRepository } from '@/modules/catalog/products.port';
+import { JobLeases, UploadTickets } from '@/modules/jobs/jobs.port';
 import { PaymentGateway, PaymentRepository } from '@/modules/payments/payments.port';
 import {
   AccountRepository,
@@ -26,13 +28,18 @@ import {
 } from '@/modules/ports';
 
 const DRIVER = Symbol('managed database');
-async function database({ db }: Settings) {
+async function database({ db, vercel, serverless }: Settings) {
+  const attach = vercel ? (await import('@vercel/functions')).attachDatabasePool : undefined;
   const connection =
     db.DATABASE_PROVIDER === 'embedded'
       ? await (await import('@/adapters/database/postgres/embedded.js')).embedded()
-      : connect(db);
+      : connect(db, attach);
   try {
-    await connection.rows('select id from commerce.products limit 1');
+    await connection.rows(
+      serverless
+        ? 'select p.id from commerce.products p, commerce.job_leases, commerce.upload_tickets limit 0'
+        : 'select id from commerce.products limit 1',
+    );
   } catch {
     await connection.onModuleDestroy();
     throw new Error('Database unavailable. Check connection, grants and migrations.');
@@ -42,6 +49,7 @@ async function database({ db }: Settings) {
     admins: new Admins(connection),
     accounts: new Accounts(connection),
     addresses: new Addresses(connection),
+    operations: new Operations(connection),
     catalog: new Catalog(connection),
     assets: new Assets(connection),
     orders: new Orders(connection),
@@ -93,6 +101,8 @@ export class ProvidersModule {
         },
         { provide: PaymentRepository, useFactory: (db: Repositories) => db.payments, inject: [DRIVER] },
         { provide: DRIVER, useFactory: database, inject: [SETTINGS] },
+        { provide: JobLeases, useFactory: (db: Repositories) => db.operations, inject: [DRIVER] },
+        { provide: UploadTickets, useFactory: (db: Repositories) => db.operations, inject: [DRIVER] },
         { provide: AdminTokens, useFactory: adminProvider, inject: [SETTINGS] },
         { provide: AdminRepository, useFactory: (db: Repositories) => db.admins, inject: [DRIVER] },
         { provide: IdentityProvider, useFactory: authProvider, inject: [SETTINGS] },
@@ -105,6 +115,8 @@ export class ProvidersModule {
         { provide: OrderRepository, useFactory: (db: Repositories) => db.orders, inject: [DRIVER] },
       ],
       exports: [
+        JobLeases,
+        UploadTickets,
         PaymentGateway,
         PaymentRepository,
         ProductRepository,

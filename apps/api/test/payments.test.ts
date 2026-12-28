@@ -7,6 +7,7 @@ import { parse } from 'dotenv';
 import { createApp } from '@/app';
 import { validate } from '@/config/environment';
 import { PaymentRepository } from '@/modules/payments/payments.port';
+import { PaymentsService } from '@/modules/payments/payments.service';
 import { home, savedHome } from './address-fixture';
 
 test('online checkout authenticates captures, handles replay, late payments, refunds and disabled methods', async (t) => {
@@ -35,6 +36,7 @@ test('online checkout authenticates captures, handles replay, late payments, ref
     assert.ok(path.startsWith('https://api.razorpay.com/v1/'));
     const body = JSON.parse(String(init.body ?? '{}'));
     if (path.endsWith('/orders')) return Response.json({ ...body, id: `order_${++sequence}` });
+    if (state === 'unreachable') throw new Error('Gateway unavailable');
     if (path.endsWith('/refund'))
       return Response.json({
         ...body,
@@ -146,7 +148,13 @@ test('online checkout authenticates captures, handles replay, late payments, ref
   const time = Date.now();
   t.mock.timers.enable({ apis: ['Date'], now: time });
   t.mock.timers.tick(16 * 60000);
-  await repo.release(late.order.id);
+  const payments = app.get(PaymentsService);
+  state = 'unreachable';
+  await payments.sweep(Infinity);
+  assert.equal((await repo.find(late.order.id)).status, 'pending');
+  state = 'failed';
+  await payments.sweep(Infinity);
+  state = 'captured';
   t.mock.timers.reset();
   assert.equal((await product())?.stock, v.stock - 1);
   await send();

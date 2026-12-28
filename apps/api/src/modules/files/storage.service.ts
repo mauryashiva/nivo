@@ -1,13 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import {
+  BadRequestException,
   ForbiddenException,
   Inject,
   Injectable,
   Logger,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
+  StreamableFile,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import type { Asset, FileKind } from '@nivo/types';
+import type { Asset, FileKind, UploadPlan } from '@nivo/types';
+import { z } from 'zod';
 import { MissingRecord } from '@/common/errors';
+import { SETTINGS, type Settings } from '@/config/environment';
+import { UploadTickets } from '@/modules/jobs/jobs.port';
 import { AssetRepository, ObjectStorage } from '@/modules/ports';
 
 function sniff(bytes: Buffer) {
@@ -21,6 +29,11 @@ function sniff(bytes: Buffer) {
 }
 const key = (file: Asset) => `${file.kind}/${file.id}`;
 type Owner = { adminId: string } | { customerId: string };
+const staging = (id: string) => `staging/${id}`;
+function ownerId(owner: Owner, kind: FileKind) {
+  if ('adminId' in owner !== (kind === 'product')) throw new ForbiddenException();
+  return 'adminId' in owner ? owner.adminId : owner.customerId;
+}
 function canManage(file: Asset, owner: Owner | null) {
   if (!owner) return false;
   if ('adminId' in owner) return file.kind === 'product';
@@ -32,10 +45,46 @@ export class StorageService {
   constructor(
     @Inject(ObjectStorage) private readonly storage: ObjectStorage,
     @Inject(AssetRepository) private readonly assets: AssetRepository,
+    @Inject(UploadTickets) private readonly tickets: UploadTickets,
+    @Inject(SETTINGS) private readonly settings: Settings,
   ) {}
-  async upload(owner: Owner, kind: FileKind, bytes: Buffer) {
+  async plan(owner: Owner, kind: FileKind, size: unknown): Promise<UploadPlan> {
+    const user = ownerId(owner, kind);
+    const bytes = z.number().int().positive().parse(size);
+    if (bytes > this.settings.UPLOAD_MAX_BYTES)
+      throw new PayloadTooLargeException('File exceeds the upload limit.');
+    if (!this.settings.serverless) return { direct: false };
+    if (!this.storage.signedUpload) throw new ServiceUnavailableException();
+    const id = randomUUID();
+    await this.tickets.create({ id, owner: user, kind, bytes });
+    const url = await this.storage.signedUpload(staging(id));
+    return { direct: true, id, url };
+  }
+  async complete(owner: Owner, id: string) {
+    if (!this.settings.serverless) throw new MissingRecord();
     const product = 'adminId' in owner;
-    if (product !== (kind === 'product')) throw new ForbiddenException();
+    const ticket = await this.tickets.consume(id, product ? owner.adminId : owner.customerId, product);
+    if (!ticket) throw new MissingRecord();
+    const bytes = await this.storage.get(staging(id), ticket.bytes);
+    if (bytes.length !== ticket.bytes) throw new BadRequestException('Uploaded size changed.');
+    // Copy validated bytes to a fresh private key. A staging URL can never replace a published file.
+    return this.upload(owner, ticket.kind, bytes);
+  }
+  async cleanStaging(deadline: number) {
+    if (!this.settings.serverless) return;
+    for (const id of await this.tickets.expired()) {
+      if (Date.now() >= deadline) break;
+      try {
+        await this.storage.delete(staging(id));
+        await this.tickets.remove(id);
+      } catch {
+        this.logger.warn('Staged upload cleanup deferred.');
+      }
+    }
+  }
+  async upload(owner: Owner, kind: FileKind, bytes: Buffer) {
+    const user = ownerId(owner, kind);
+    if (bytes?.length > this.settings.UPLOAD_MAX_BYTES) throw new PayloadTooLargeException();
     const mime = sniff(bytes);
     if (
       !mime ||
@@ -48,7 +97,7 @@ export class StorageService {
       throw new UnsupportedMediaTypeException('Unsupported file type.');
     const file = {
       id: randomUUID(),
-      owner: product ? owner.adminId : owner.customerId,
+      owner: user,
       kind,
       mime,
       size: bytes.length,
@@ -68,8 +117,14 @@ export class StorageService {
       throw new MissingRecord();
     return file;
   }
-  async read(file: Asset) {
-    return this.storage.get(key(file));
+  async download(file: Asset) {
+    const content = this.storage.stream
+      ? await this.storage.stream(key(file))
+      : Readable.from([await this.storage.get(key(file))]);
+    return new StreamableFile(content, {
+      type: file.mime,
+      disposition: file.kind === 'document' ? 'attachment' : 'inline',
+    });
   }
   private async clean(file: Asset) {
     try {
