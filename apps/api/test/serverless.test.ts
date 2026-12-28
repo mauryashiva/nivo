@@ -10,6 +10,7 @@ import { ObjectStorage } from '@/modules/ports';
 
 const env = parse(readFileSync('.env.demo'));
 const secret = randomUUID();
+
 test('Vercel selects serverless automatically and requires secure production settings', () => {
   const config = {
     ...env,
@@ -61,8 +62,19 @@ test('cron authentication, cross-instance leases and staged uploads with disposa
   await leases.release('payments', randomUUID());
   assert.deepEqual(await (await run('payments')).json(), { skipped: true });
   await leases.release('payments', owner);
-  assert.deepEqual(await (await run('payments')).json(), { skipped: false });
-  assert.deepEqual(await (await run('cleanup')).json(), { skipped: false });
+  const deployment = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  assert.ok(!('crons' in deployment));
+  for (const job of ['payments', 'cleanup']) {
+    const { path, requestMethod } = deployment.schedules[job];
+    assert.equal(path, `/api/jobs/${job}`);
+    assert.equal(requestMethod, 'GET');
+    const response = await fetch(new URL(path, base), {
+      method: requestMethod,
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { skipped: false });
+  }
   const post = (path: string, body: unknown, cookie = '') =>
     fetch(base + path, {
       method: 'POST',

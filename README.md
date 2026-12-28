@@ -84,7 +84,7 @@ Open **Admin → Products** and select a name or **Add product**. The action men
 3. In **Media**, choose the default gallery, an option such as a colour, or an individual SKU. Upload multiple photos, reuse an existing photo or replace one. Drag or use the arrows to reorder them. The first photo is the cover. Use the trash button and confirm to remove an image from that gallery.
 4. Use **Preview** to check configurations. **Save draft** keeps changes private. **Publish** updates the storefront and requires an image for every configuration. A SKU gallery takes priority over the first matching visual attribute gallery, followed by the default gallery.
 
-Archive to hide a product and publish it again later. Permanent deletion keeps past order receipts. The API checks for unused uploads every 15 minutes after a 24-hour grace period. Files referenced by any draft, archived or live product remain available to the editor.
+Archive to hide a product and publish it again later. Permanent deletion keeps past order receipts. After a 24-hour grace period, the API checks for unused product uploads every 15 minutes locally or every 30 minutes on Vercel. Files referenced by any draft, archived or live product remain available to the editor.
 
 ## Payments
 

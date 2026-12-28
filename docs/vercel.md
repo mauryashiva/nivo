@@ -17,7 +17,9 @@ Use three Vercel projects connected to the same Git repository. The NestJS API r
 
 The API builds the shared types and compiles TypeScript with decorator metadata and resolved aliases. [Vercel's NestJS integration](https://vercel.com/docs/frameworks/backend/nestjs) starts the compiled entry point. The function includes the Indian PIN directory and sample product images.
 
-**Plan requirement.** The checked-in schedules need [Vercel Pro or Enterprise](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing). Hobby rejects these schedules during deployment. If you use another scheduler, remove the `crons` array before deploying and configure both authenticated GET requests from section 4 at the same frequencies. Never leave payment reconciliation unscheduled.
+**Personal testing on Hobby.** The API uses [Vercel Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs) with authenticated GET requests. Both jobs together use 4,464 scheduled runs in 31 days. The [Hobby allowance](https://vercel.com/docs/schedules/limits) is 5,000 runs per team per billing period, including manual runs and other projects. Hobby spreads each start across a 15-minute window, so expired holds can remain reserved until a later check.
+
+**Commercial launch.** [Vercel Hobby](https://vercel.com/legal/terms) is for personal or non-commercial use. Before accepting real orders, use a commercial plan, restore payment checks to `* * * * *` and cleanup to `*/15 * * * *` in `schedules`, and redeploy. Keep signed webhooks active for prompt payment updates.
 
 ## 2. Prepare the database once
 
@@ -52,10 +54,10 @@ Deploy the API first, then admin and client. Check production access for the fro
 
 | Production GET path | Frequency | Purpose |
 | --- | --- | --- |
-| `/api/jobs/payments` | Every minute | Check expired payment holds and pending refunds |
-| `/api/jobs/cleanup` | Every 15 minutes | Delete unused product files and expired staging objects |
+| `/api/jobs/payments` | Every 15 minutes | Check expired payment holds and pending refunds |
+| `/api/jobs/cleanup` | Every 30 minutes | Delete unused product files and expired staging objects |
 
-[Vercel Cron](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs) sends `Authorization: Bearer <CRON_SECRET>` to the production deployment. A request without the token should return 401. Check the first scheduled invocations for HTTP 200. A response with `skipped: true` means another invocation holds the job lease. Leases expire after six minutes if a function stops unexpectedly. Each job stops starting items after 210 seconds within the configured 300-second budget. Monitor failures, payment backlogs, storage cleanup and function timeouts. The built-in NestJS rate limiter is per instance. Configure shared ingress rate limits for sign-in, signup and upload endpoints.
+[Vercel Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs) sends `Authorization: Bearer <CRON_SECRET>` to the production deployment. A request without the token should return 401. Check the first scheduled invocations for HTTP 200. A response with `skipped: true` means another invocation holds the job lease. Leases expire after six minutes if a function stops unexpectedly. Each job stops starting items after 210 seconds within the configured 300-second budget. Monitor failures, payment backlogs, storage cleanup and function timeouts. The built-in NestJS rate limiter is per instance. Configure shared ingress rate limits for sign-in, signup and upload endpoints.
 
 Check `/api/catalog`, `/api/addresses/pin/401209`, customer and admin sign-in, and a draft image preview using a file above 4 MiB. Verify checkout and webhook retries in an isolated environment before launch.
 

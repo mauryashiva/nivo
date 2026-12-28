@@ -6,8 +6,8 @@
   "functions": {
     "dist/main.js": { "maxDuration": 300, "includeFiles": "{data/india-pincodes.json.gz,public/art/**}" }
   },
-  "crons": [
-    { "path": "/api/jobs/payments", "schedule": "* * * * *" },
-    { "path": "/api/jobs/cleanup", "schedule": "*/15 * * * *" }
-  ]
+  "schedules": {
+    "payments": { "path": "/api/jobs/payments", "schedule": "*/15 * * * *", "requestMethod": "GET" },
+    "cleanup": { "path": "/api/jobs/cleanup", "schedule": "*/30 * * * *", "requestMethod": "GET" }
+  }
 }
