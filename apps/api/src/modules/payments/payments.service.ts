@@ -75,7 +75,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     }
     if (record.status === 'pending' && record.gateway_order) {
       const rows = await g.payments(record.gateway_order);
-      awaitingCapture = rows.some(payment => payment.status === 'authorized');
+      awaitingCapture = rows.some((payment) => payment.status === 'authorized');
       if (proof && !rows.some((p) => p.id === proof.paymentId)) throw new ProviderFailure();
       record = await this.repo.reconcile(id, rows);
     }

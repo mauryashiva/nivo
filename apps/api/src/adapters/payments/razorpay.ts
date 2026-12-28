@@ -92,7 +92,7 @@ export class RazorpayGateway implements PaymentGateway {
     if (!Buffer.isBuffer(body)) throw new BadRequestException();
     verify(body, headers['x-razorpay-signature'], this.config.RAZORPAY_WEBHOOK_SECRET);
     const id = identifier.parse(headers['x-razorpay-event-id']);
-    let data:unknown;
+    let data: unknown;
     try {
       data = JSON.parse(body.toString('utf8'));
     } catch {

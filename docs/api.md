@@ -62,6 +62,8 @@ Send raw bytes with `Content-Type: application/octet-stream`. The API generates 
 
 ## Orders
 
+Online payments and admin refunds are documented in the [payment guide](payments.md). Use `GET /api/payments/methods` to decide which checkout controls to display. The existing `POST /api/orders` endpoint is for cash on delivery and returns a conflict if that method is disabled. A pending online order is a stock reservation and must not be fulfilled.
+
 Generate a random UUID `key` for each checkout attempt. Reuse it when retrying the same order after a network interruption. Each item includes `variantId`, the last displayed `price` and a positive `quantity`. Include a complete `address`. A request can have up to 50 distinct variants and 99 units per line.
 
 The transaction checks the current price and stock, decrements stock and creates a receipt together. A changed price or unavailable item returns HTTP 409 and rolls back every line. The browser should show the updated catalog before requesting a new order. Replaying a successful key for the same account returns the original receipt.

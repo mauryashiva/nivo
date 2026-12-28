@@ -105,7 +105,7 @@ test('online checkout authenticates captures, handles replay, late payments, ref
   assert.equal((await start()).order.id, id);
   assert.equal((await product())?.stock, v.stock - 1);
   state = 'authorized';
-  assert.equal((await start()).checkout,undefined);
+  assert.equal((await start()).checkout, undefined);
   assert.equal((await (await verify()).json()).order.status, 'pending');
   state = 'captured';
   const send = (valid = true) => {
