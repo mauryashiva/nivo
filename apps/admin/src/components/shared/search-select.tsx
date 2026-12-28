@@ -1,5 +1,6 @@
 'use client';
 
+import { matchesSearch } from '@nivo/ui';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { type KeyboardEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 
@@ -13,15 +14,6 @@ type SelectProps = {
   editable?: boolean;
   placeholder?: string;
 };
-
-export function matchesSearch(label: string, query: string) {
-  const text = label.toLowerCase();
-  return query
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .every((word) => text.includes(word));
-}
 
 export function SearchSelect({
   label,

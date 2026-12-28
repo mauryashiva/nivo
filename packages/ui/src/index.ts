@@ -1,6 +1,7 @@
 export * from './account';
 export * from './appearance';
 export * from './gallery';
+export * from './matches-search';
 export * from './primitives';
 export const money = (paise: number) =>
   new Intl.NumberFormat('en-IN', {

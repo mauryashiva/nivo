@@ -1,7 +1,7 @@
 'use client';
 import { catalogApi, friendlyError, ordersApi } from '@nivo/api-client';
 import { type Order, type PaymentSession, type Product, paymentLabel } from '@nivo/types';
-import { Appearance, Brand, Button, Dialog, Login, money, Photo, useAccount } from '@nivo/ui';
+import { Button, Dialog, Login, money, Photo, useAccount } from '@nivo/ui';
 import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -344,13 +344,6 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
           )}
         </section>
       </main>
-      <footer className="wrap flex items-center justify-between py-9 border-t border-line">
-        <Link href="/">
-          <Brand />
-        </Link>
-        <span className="muted">India · INR</span>
-        <Appearance />
-      </footer>
       {panel && !paying && (
         <Dialog
           title={titles[panel]}
@@ -489,11 +482,10 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
               {!session && !authError && <p>Loading…</p>}
               {session && !session.user && <Login demo={session.demo} onLogin={setUser} />}
               {panel === 'account' && (
-                <div className="flex items-center justify-between py-2 md:hidden">
+                <div className="py-2 md:hidden">
                   <button type="button" className="link" onClick={() => open('location')}>
                     {pin || 'Set postcode'}
                   </button>
-                  <Appearance />
                 </div>
               )}
               {session?.user &&

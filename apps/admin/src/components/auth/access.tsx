@@ -1,11 +1,10 @@
 import { friendlyError } from '@nivo/api-client';
 import { type AdminSession, type AdminUser, adminCredentials, adminSignup } from '@nivo/types';
-import { Brand, Button, Dialog } from '@nivo/ui';
+import { Brand, Button, Dialog, ThemeControls } from '@nivo/ui';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { adminApi } from '@/api/admin.api';
 import { Parcel } from '@/components/auth/parcel';
-import { ThemeControls } from '@/components/layout/theme-controls';
 import { AdminForm, PasswordField, ProfileFields } from '@/components/shared/forms';
 
 export function Access({

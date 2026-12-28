@@ -6,107 +6,6 @@
   padding-left: clamp(12px, 1.6vw, 24px);
   border-left: 1px solid var(--line);
 }
-.theme-controls {
-  position: relative;
-  flex-shrink: 0;
-  margin-left: auto;
-  display: flex;
-  gap: 6px;
-}
-.theme-trigger,
-.theme-options button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  height: 44px;
-  border-radius: var(--radius-sm);
-}
-.theme-trigger {
-  min-width: 44px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-.theme-trigger:hover,
-.theme-trigger[aria-expanded="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--wash);
-}
-.theme-value,
-.theme-chevron {
-  display: none;
-}
-.colour-dot {
-  display: inline-block;
-  width: 17px;
-  height: 17px;
-  background: var(--primary);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 3px var(--line);
-}
-.colour-dot[data-colour="Indigo"] {
-  background: var(--brand-indigo);
-}
-.colour-dot[data-colour="Teal"] {
-  background: var(--brand-teal);
-}
-.colour-dot[data-colour="Plum"] {
-  background: var(--brand-plum);
-}
-.theme-options {
-  position: absolute;
-  inset: calc(100% + 8px) 0 auto auto;
-  width: min(214px, calc(100vw - 104px));
-  min-width: 0;
-  max-height: calc(100dvh - 100px);
-  overflow-y: auto;
-  padding: 8px;
-  z-index: 3;
-  box-shadow: var(--shadow-panel);
-  animation: enter var(--motion) ease-out;
-}
-.theme-label {
-  display: block;
-  padding: 6px 12px 9px;
-  font-weight: 700;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.theme-options button {
-  justify-content: flex-start;
-  width: 100%;
-  gap: 12px;
-  padding-inline: 12px;
-}
-.theme-options button:hover {
-  background: var(--soft);
-}
-.theme-options button[aria-pressed="true"] {
-  background: var(--wash);
-  color: var(--accent);
-}
-.custom-swatch {
-  margin: 8px 4px 2px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  padding: 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
-}
-.custom-swatch input[type="color"] {
-  width: 40px;
-  height: 32px;
-  padding: 0;
-  cursor: pointer;
-  border: none;
-}
 @media (max-width: 480px) {
   .topbar {
     gap: 6px;
@@ -128,26 +27,6 @@
   }
 }
 @media (min-width: 660px) {
-  .theme-controls {
-    gap: 10px;
-  }
-  .theme-control {
-    position: relative;
-  }
-  .theme-trigger {
-    padding-inline: 14px;
-  }
-  .theme-value,
-  .theme-chevron {
-    display: block;
-  }
-  .theme-chevron {
-    color: var(--muted);
-    transition: transform var(--motion);
-  }
-  .theme-trigger[aria-expanded="true"] .theme-chevron {
-    transform: rotate(180deg);
-  }
   .topbar .theme-controls {
     margin-right: 8px;
   }

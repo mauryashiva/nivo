@@ -1,6 +1,6 @@
 import type { AdminUser } from '@nivo/types';
+import { ThemeControls } from '@nivo/ui';
 import { Menu } from 'lucide-react';
-import { ThemeControls } from '@/components/layout/theme-controls';
 
 export function AdminHeader({ user, onMenu }: { user: AdminUser; onMenu: () => void }) {
   return (

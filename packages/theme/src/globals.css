@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./gallery.css";
+@import "./picker.css";
+@import "./appearance.css";
 @source "../../../apps/client/src";
 @source "../../../apps/admin/src";
 @source "../../ui/src";

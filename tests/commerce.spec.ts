@@ -50,17 +50,26 @@ test('admin can change the price and image shown to a shopper', async ({ page })
 });
 test('search, theme persistence and no page-level horizontal overflow', async ({ page }) => {
   await page.goto(client);
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'Default');
+  for (const width of [320, 390, 600, 768, 1024, 1240, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
-  await page.getByRole('button', { name: 'Appearance' }).first().click();
-  await page.getByRole('combobox', { name: 'Mode', exact: true }).selectOption('Dark');
-  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('footer')).toHaveCount(0);
+  const header = page.getByRole('banner');
+  const button = (name: string) => header.getByRole('button', { name, exact: true });
+  await button('Mode, Default').click();
+  await button('Dark').click();
+  await page.setViewportSize({ width: 320, height: 720 });
+  await button('Brand colour, Indigo').click();
+  await expect(header.getByRole('group')).toBeInViewport({ ratio: 1 });
+  await button('Plum').click();
   await page.getByRole('searchbox').fill('Sonic');
   await page.getByRole('searchbox').press('Enter');
+  await page.waitForURL('**/?q=Sonic');
   await expect(page.getByText('Air Pro Wireless Headphones', { exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'Dark');
+  await expect(page.locator('html')).toHaveAttribute('data-brand', 'Plum');
 });
 
 test('admin adds a user who can sign in independently on mobile', async ({ page }) => {
