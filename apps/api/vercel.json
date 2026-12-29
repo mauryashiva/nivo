@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nestjs",
-  "regions": ["dub1"],
   "buildCommand": "pnpm --filter @nivo/types build && pnpm run build",
   "outputDirectory": "dist",
   "schedules": {

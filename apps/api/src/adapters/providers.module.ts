@@ -34,14 +34,15 @@ async function database({ db, vercel, serverless }: Settings) {
     db.DATABASE_PROVIDER === 'embedded'
       ? await (await import('@/adapters/database/postgres/embedded.js')).embedded()
       : connect(db, attach);
-  // Serverless requests can serve static artwork and guest sessions without opening a database socket.
-  if (!serverless) {
-    try {
-      await connection.rows('select id from commerce.products limit 1');
-    } catch {
-      await connection.onModuleDestroy();
-      throw new Error('Database unavailable. Check connection, grants and migrations.');
-    }
+  try {
+    await connection.rows(
+      serverless
+        ? 'select p.id from commerce.products p, commerce.job_leases, commerce.upload_tickets limit 0'
+        : 'select id from commerce.products limit 1',
+    );
+  } catch {
+    await connection.onModuleDestroy();
+    throw new Error('Database unavailable. Check connection, grants and migrations.');
   }
   return Object.assign(connection, {
     products: new Products(connection),
