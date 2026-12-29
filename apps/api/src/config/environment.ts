@@ -5,7 +5,7 @@ import { parse } from 'dotenv';
 import { z } from 'zod';
 
 const text = z.string().trim().min(1);
-const serviceUrl = z.url({ protocol: /^https?$/ }).refine((s) => new URL(s).origin === s);
+const serviceUrl = z.url({ protocol: /^https?$/ }).refine((s) => URL.parse(s)?.origin === s);
 const integer = (max: number) => z.coerce.number().int().positive().max(max);
 const origins = text.transform((s) => s.split(',').map((item) => item.trim())).pipe(z.array(serviceUrl));
 const adminAuth = z.object({
@@ -28,7 +28,7 @@ const core = z.object({
 const sql = {
   DATABASE_URL: z
     .url({ protocol: /^postgres(ql)?$/ })
-    .refine((s) => !new URL(s).search, 'Set TLS using DATABASE_TLS, not URL options'),
+    .refine((s) => URL.parse(s)?.search === '', 'Set TLS using DATABASE_TLS, not URL options'),
   DATABASE_TLS: z.stringbool(),
   DATABASE_POOL_SIZE: integer(100),
   DATABASE_CONNECT_TIMEOUT_MS: integer(60000).default(12000),
@@ -60,7 +60,7 @@ function checked<T>(schema: z.ZodType<T>, env: unknown, label: string): T {
   const result = schema.safeParse(env);
   if (!result.success)
     throw new Error(
-      `Invalid ${label} configuration: ${result.error.issues.map((x) => x.path.join('.') || label).join(', ')}. Check .env.example and supported providers.`,
+      `Invalid ${label} configuration: ${[...new Set(result.error.issues.map((x) => x.path.join('.') || label))].join(', ')}. Check .env.example and supported providers.`,
     );
   return result.data;
 }

@@ -40,6 +40,12 @@ test('Vercel selects serverless automatically and requires secure production set
     CRON_SECRET: secret,
   };
   assert.equal(validate(config).serverless, true);
+  for (const name of ['DATABASE_URL', 'SUPABASE_URL', 'ADMIN_ORIGINS', 'WEB_ORIGINS']) {
+    assert.throws(
+      () => validate({ ...config, [name]: 'private-malformed-value' }),
+      (error) => String(error).includes(name) && !String(error).includes('private-malformed-value'),
+    );
+  }
   assert.throws(() => validate({ ...config, CRON_SECRET: '' }), /CRON_SECRET/);
   assert.throws(() => validate({ ...config, API_RUNTIME: 'server' }), /Vercel/);
   assert.throws(() => validate({ ...config, NODE_ENV: 'development' }), /production/);
