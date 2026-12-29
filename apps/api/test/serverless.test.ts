@@ -40,6 +40,21 @@ test('Vercel selects serverless automatically and requires secure production set
     CRON_SECRET: secret,
   };
   assert.equal(validate(config).serverless, true);
+  const session =
+    'postgres://app.example:encoded%40pass@aws-1-eu-west-1.pooler.supabase.com:5432/postgres';
+  const transaction = session.replace(':5432', ':6543');
+  function runtimeUrl(url: string, changes: Record<string, string> = {}) {
+    const { db } = validate({ ...config, DATABASE_URL: url, ...changes });
+    assert.ok(db.DATABASE_PROVIDER !== 'embedded');
+    return db.DATABASE_URL;
+  }
+  assert.equal(runtimeUrl(session), transaction);
+  assert.equal(runtimeUrl(transaction), transaction);
+  assert.equal(runtimeUrl(session, { SUPABASE_POOL_MODE: 'session' }), session);
+  assert.equal(runtimeUrl(session, { DATABASE_PROVIDER: 'postgres' }), session);
+  assert.equal(runtimeUrl(session, { VERCEL: '0', API_RUNTIME: 'server' }), session);
+  assert.equal(runtimeUrl(config.DATABASE_URL), config.DATABASE_URL);
+  assert.throws(() => runtimeUrl(session, { SUPABASE_POOL_MODE: 'bad' }), /SUPABASE_POOL_MODE/);
   for (const name of ['DATABASE_URL', 'SUPABASE_URL', 'ADMIN_ORIGINS', 'WEB_ORIGINS']) {
     assert.throws(
       () => validate({ ...config, [name]: 'private-malformed-value' }),

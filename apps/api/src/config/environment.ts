@@ -104,6 +104,22 @@ export function validate(env: NodeJS.ProcessEnv, demo = false) {
   )
     throw new Error('Invalid payment mode for this environment');
   const db = checked(database, env, 'DATABASE_PROVIDER / PostgreSQL');
+  // Each serverless instance would otherwise reserve scarce shared session slots.
+  // Direct URLs, custom ports, local servers and the migration connection are untouched.
+  if (serverless && db.DATABASE_PROVIDER === 'supabase') {
+    const url = new URL(db.DATABASE_URL);
+    if (url.hostname.endsWith('.pooler.supabase.com') && (!url.port || url.port === '5432')) {
+      const mode = checked(
+        z.enum(['transaction', 'session']).default('transaction'),
+        env.SUPABASE_POOL_MODE,
+        'SUPABASE_POOL_MODE',
+      );
+      if (mode === 'transaction') {
+        url.port = '6543';
+        db.DATABASE_URL = url.href;
+      }
+    }
+  }
   const identity = checked(auth, env, 'AUTH_PROVIDER');
   const files = checked(storage, env, 'STORAGE_PROVIDER');
   if (serverless && (files.STORAGE_PROVIDER === 'local' || demo))
