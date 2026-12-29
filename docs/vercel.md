@@ -12,8 +12,10 @@ Use three Vercel projects connected to the same Git repository. The NestJS API r
 | Project | Root directory | Framework | Build command |
 | --- | --- | --- | --- |
 | nivo-api | `apps/api` | NestJS | Defined in `vercel.json` |
-| nivo-admin | `apps/admin` | Next.js | `pnpm --filter @nivo/types build && pnpm run build` |
-| nivo-client | `apps/client` | Next.js | `pnpm --filter @nivo/types build && pnpm run build` |
+| nivo-admin | `apps/admin` | Next.js | `pnpm run build` |
+| nivo-client | `apps/client` | Next.js | `pnpm run build` |
+
+Both frontend build scripts compile `@nivo/types` before Next.js starts. Use the default pnpm build command and leave the Next.js output directory at its default. A direct `next build` skips the shared package build.
 
 The API builds the shared types and compiles TypeScript with decorator metadata and resolved aliases. [Vercel's NestJS integration](https://vercel.com/docs/frameworks/backend/nestjs) starts the compiled entry point. Leave function patterns unset. Vercel validates them before the build creates `dist/main.js`. The function includes the Indian PIN directory and sample product images. Keep the [project function duration](https://vercel.com/docs/functions/configuring-functions/duration) at 300 seconds for background jobs.
 
