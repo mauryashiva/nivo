@@ -1,6 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
-import type { Adjustment, Asset, CatalogQuery, Order, OrderRequest, Product, User } from '@nivo/types';
+import type {
+  Adjustment,
+  Asset,
+  CardPage,
+  CatalogQuery,
+  Category,
+  Catalog as FullCatalog,
+  Order,
+  OrderRequest,
+  Product,
+  User,
+} from '@nivo/types';
 import { variantScope } from '@nivo/types';
 import { orderAddress } from '@/adapters/database/postgres/addresses.repository';
 import type { Database } from '@/adapters/database/postgres/connection';
@@ -10,7 +21,7 @@ import {
   expireMedia,
   productProjection,
 } from '@/adapters/database/postgres/product-queries';
-import { AssetInUse, InventoryConflict, StaleVariant } from '@/common/errors';
+import { AssetInUse, InventoryConflict, ProviderFailure, StaleVariant } from '@/common/errors';
 import type {
   AccountRepository,
   AssetRepository,
@@ -88,35 +99,73 @@ export class Assets implements AssetRepository {
   }
 }
 
+const categoryQuery = 'select id,name,image,parent from commerce.categories order by position';
 export class Catalog implements CatalogRepository {
   constructor(private readonly db: Database) {}
-  async list(f: CatalogQuery) {
-    const filters = `with recursive tree as (select id from commerce.categories where id=$1 union select c.id from commerce.categories c join tree t on c.parent=t.id)
- select p.id,min(v.price) as price from commerce.products p join commerce.variants v on v.product=p.id
- where p.status='active' and ($1::text is null or p.category in (select id from tree))
- and strpos(lower(p.brand||' '||p.name||' '||p.category||' '||v.sku),lower($2))>0
- and ($3::boolean=false or v.price<v.mrp) group by p.id`;
-    const values = [f.category ?? null, f.q, !!f.deals];
-    const order = { low: 'matches.price asc', high: 'matches.price desc', featured: 'p.position' }[
-      f.sort
-    ];
-    const [categories, products, counts, version] = await Promise.all([
-      this.db.rows<import('@nivo/types').Category>(
-        'select id,name,image,parent from commerce.categories order by position',
-      ),
-      this.db.rows<Product>(
-        `${catalogProjection} join (${filters}) matches on p.id=matches.id group by p.id,matches.price order by ${order},p.id limit $4 offset $5`,
-        [...values, f.limit, (f.page - 1) * f.limit],
-      ),
-      this.db.rows<{ total: number }>(`select count(*)::int as total from (${filters}) matched`, values),
-      this.db.rows<{ version: string }>('select version::text from commerce.catalog_version'),
-    ]);
-    return { categories, products, version: version[0]?.version, total: counts[0]?.total ?? 0 };
+  // Retry only idempotent reads on a dropped pool connection. Never replay a transaction.
+  private async read<T>(sql: string, values: unknown[] = []) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.db.rows<T>(sql, values);
+      } catch (error) {
+        const { code, message } = error as { code?: string; message?: string };
+        if (
+          !['ECONNRESET', 'EPIPE', '08003', '08006', '57P01'].includes(code ?? '') &&
+          !message?.includes('Connection terminated unexpectedly')
+        )
+          throw error;
+        if (attempt) throw new ProviderFailure();
+      }
+    }
+  }
+  categories() {
+    return this.read<Category>(categoryQuery);
+  }
+  cards(f: CatalogQuery) {
+    return this.page<CardPage>(f, true);
+  }
+  list(f: CatalogQuery) {
+    return this.page<FullCatalog>(f, false);
+  }
+  private async page<T extends CardPage | FullCatalog>(f: CatalogQuery, compact: boolean) {
+    const order = { low: 'price asc', high: 'price desc', featured: 'position' }[f.sort];
+    // Count once and paginate before building any variant JSON. The first variant is
+    // always the cover, even when a different SKU matched the search or deal.
+    const projection = compact
+      ? `select p.id,p.name,p.brand,cover.image,cover.price,cover.mrp,
+      exists(select 1 from commerce.variants v where v.product=p.id and v.price<v.mrp) deal
+      from commerce.products p cross join lateral (
+        select coalesce('/api/files/'||v.asset::text,v.image) image,v.price,v.mrp
+        from commerce.variants v where v.product=p.id order by v.position limit 1
+      ) cover where p.id=page.id`
+      : `${catalogProjection} where p.id=page.id group by p.id`;
+    const [result] = await this.read<T>(
+      `with recursive tree as (
+      select id from commerce.categories where id=$1
+      union select c.id from commerce.categories c join tree t on c.parent=t.id
+    ), matches as (
+      select p.id,p.position,min(v.price) price
+      from commerce.products p join commerce.variants v on v.product=p.id
+      where p.status='active' and ($1::text is null or p.category in (select id from tree))
+      and ($2::text='' or strpos(lower(p.brand||' '||p.name||' '||p.category||' '||v.sku),lower($2))>0)
+      and (not $3::boolean or v.price<v.mrp) group by p.id
+    ), page as (
+      select * from matches order by ${order},id limit $4 offset $5
+    )
+    select (select count(*)::int from matches) total,
+      (select version::text from commerce.catalog_version) version,
+      ${compact ? '' : `(select jsonb_agg(c) from (${categoryQuery}) c) categories,`}
+      coalesce((select jsonb_agg((select to_jsonb(item) from (${projection}) item)
+        order by ${order},id) from page), '[]'::jsonb) products`,
+      [f.category ?? null, f.q, !!f.deals, f.limit, (f.page - 1) * f.limit],
+    );
+    if (!result) throw new ProviderFailure();
+    return result;
   }
   async product(id: string) {
     return (
       (
-        await this.db.rows<Product>(
+        await this.read<Product>(
           `${productProjection} where p.id=$1 and p.status='active' group by p.id`,
           [id],
         )
@@ -125,7 +174,7 @@ export class Catalog implements CatalogRepository {
   }
   async version() {
     return (
-      (await this.db.rows<{ version: string }>('select version::text from commerce.catalog_version'))[0]
+      (await this.read<{ version: string }>('select version::text from commerce.catalog_version'))[0]
         ?.version ?? ''
     );
   }

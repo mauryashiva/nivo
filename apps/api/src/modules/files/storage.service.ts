@@ -11,7 +11,7 @@ import {
   StreamableFile,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import type { Asset, FileKind, UploadPlan } from '@nivo/types';
+import { type Asset, type FileKind, imageWidths, type UploadPlan } from '@nivo/types';
 import { z } from 'zod';
 import { MissingRecord } from '@/common/errors';
 import { SETTINGS, type Settings } from '@/config/environment';
@@ -116,6 +116,22 @@ export class StorageService {
     if (!file || ((modifying || file.kind !== 'product') && !canManage(file, owner)))
       throw new MissingRecord();
     return file;
+  }
+  async thumbnail(file: Asset, value: string) {
+    if (file.kind !== 'product' || !file.mime.startsWith('image/')) throw new MissingRecord();
+    const width = imageWidths.find((size) => String(size) === value);
+    if (!width) throw new BadRequestException('Unsupported image width.');
+    const { default: sharp } = await import('sharp');
+    const bytes = await this.storage.get(key(file), this.settings.UPLOAD_MAX_BYTES);
+    const image = await sharp(bytes, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize(width, width, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer()
+      .catch(() => {
+        throw new UnsupportedMediaTypeException();
+      });
+    return new StreamableFile(image, { type: 'image/webp', length: image.length });
   }
   async download(file: Asset) {
     const content = this.storage.stream

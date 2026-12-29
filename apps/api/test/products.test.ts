@@ -52,6 +52,11 @@ test('gallery publishing, shared files, draft isolation, stale edits and checkou
     return (await r.json()).id as string;
   };
   const first = await upload('phone');
+  const thumbnail = `files/${first}?width=128`;
+  assert.equal((await call(thumbnail)).status, 404);
+  const preview = await call(`admin/${thumbnail}`);
+  assert.equal(preview.status, 200);
+  assert.match(preview.headers.get('cache-control') ?? '', /no-store/);
   const second = await upload('black-phone');
   const doc = (await edit('phone')).document;
   assert.equal(doc.variants.length, 27);
@@ -89,12 +94,18 @@ test('gallery publishing, shared files, draft isolation, stale edits and checkou
   assert.equal(phone.variants[0]?.image, `/api/files/${second}`);
   assert.equal(phone.variants[1]?.image, url);
   assert.equal((await call(`files/${first}`)).status, 200);
+  const small = await call(thumbnail);
+  assert.equal(small.status, 200);
+  assert.equal(small.headers.get('content-type'), 'image/webp');
+  assert.match(small.headers.get('cache-control') ?? '', /public/);
+  assert.equal((await call(`${thumbnail}9`)).status, 400);
   const next = (await edit('phone')).document;
   next.media = next.media.filter((m) => m.src !== url);
   assert.equal((await save({ ...next, media: [] }, true)).status, 400);
   assert.equal((await save(next, true)).status, 201);
   assert.equal((await call(`files/${first}`)).status, 404);
   assert.equal((await live('phone')).variants[1]?.image, '/api/art/phone.webp');
+  assert.equal((await call(thumbnail)).status, 404);
   const setup = (await (await call(`${path}/setup`)).json()) as ProductSetup;
   assert.ok(setup.attributes.some((a) => a.name === 'Colour'));
   assert.equal(

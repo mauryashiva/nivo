@@ -42,7 +42,6 @@ export const adminQuery = z.strictObject({
   q: z.string().trim().max(80).default(''),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
-export const adminPageSize = 12;
 export type AdminProfile = z.infer<typeof adminProfile>;
 export type AdminCreate = z.infer<typeof adminCreate>;
 export type AdminUser = AdminProfile & { id: string; active: boolean };

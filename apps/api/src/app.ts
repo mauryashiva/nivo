@@ -5,15 +5,16 @@ import { ProductsController } from '@/modules/catalog/products.controller';
 import { CleanupService } from '@/modules/files/cleanup.service';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
 import { Logger, Module } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { artVersion } from '@nivo/types';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { ProvidersModule } from '@/adapters/providers.module';
 import { ExceptionFilterHttp } from '@/common/exception.filter';
+import { artDirectory } from '@/config/art';
 import type { Settings } from '@/config/environment';
 import { AuthController } from '@/modules/auth/auth.controller';
 import { AuthService } from '@/modules/auth/auth.service';
@@ -69,7 +70,19 @@ export async function createApp(settings: Settings) {
   app.setGlobalPrefix('api');
   if (settings.vercel) app.set('trust proxy', 1);
   app.use(helmet());
-  app.use('/api/art', express.static(resolve('public/art'), { maxAge: '1d', index: false }));
+  app.use(
+    '/api/art',
+    express.static(artDirectory, {
+      maxAge: '1d',
+      index: false,
+      setHeaders(res) {
+        const versioned = res.req.query.v === artVersion;
+        const seconds = versioned ? 31536000 : 86400;
+        res.setHeader('Cache-Control', `public, max-age=${seconds}${versioned ? ', immutable' : ''}`);
+        res.setHeader('CDN-Cache-Control', `public, max-age=${seconds}`);
+      },
+    }),
+  );
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Request-Id', randomUUID());
     res.setHeader('Cache-Control', 'private, no-store');

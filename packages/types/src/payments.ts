@@ -35,11 +35,3 @@ export type Transaction = {
   orderStatus: Order['status'];
   refunds: Refund[];
 };
-export const paymentLabel = {
-  cod: 'Cash on delivery',
-  pending: 'Payment pending',
-  paid: 'Paid',
-  review: 'Payment needs review',
-  expired: 'Payment expired',
-  refunded: 'Refunded',
-} as const;

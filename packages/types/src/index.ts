@@ -1,5 +1,6 @@
 export * from './addresses';
 export * from './admin';
+export * from './display';
 export * from './products';
 
 import { z } from 'zod';
@@ -35,6 +36,10 @@ export type Product = {
   variants: Variant[];
 };
 export type Catalog = { categories: Category[]; products: Product[]; total: number; version?: string };
+export type ProductCard = Pick<Product, 'id' | 'name' | 'brand'> &
+  Pick<Variant, 'image' | 'price' | 'mrp'> & { deal: boolean };
+export type CardPage = { products: ProductCard[]; total: number; version: string };
+export type Storefront = CardPage & { categories: Category[] };
 export const id = z.string().regex(/^[a-z0-9-]{1,90}$/);
 export const catalogQuery = z.object({
   q: z.string().trim().max(80).default(''),

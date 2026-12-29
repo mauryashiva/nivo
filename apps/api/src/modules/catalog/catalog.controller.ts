@@ -9,6 +9,12 @@ export class CatalogController {
   @Get() list(@Query() query: unknown) {
     return this.catalog.list(catalogQuery.parse(query));
   }
+  @Get('browse/cards') cards(@Query() query: unknown) {
+    return this.catalog.cards(catalogQuery.parse(query));
+  }
+  @Get('browse/categories') categories() {
+    return this.catalog.categories();
+  }
   @Get('changes/version') async version() {
     return { version: await this.catalog.version() };
   }

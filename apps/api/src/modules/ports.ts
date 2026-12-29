@@ -2,8 +2,10 @@ import type { Readable } from 'node:stream';
 import type {
   Adjustment,
   Asset,
+  CardPage,
   Catalog,
   CatalogQuery,
+  Category,
   Credentials,
   Order,
   OrderRequest,
@@ -33,6 +35,8 @@ export abstract class AssetRepository {
   abstract remove(id: string): Promise<void>;
 }
 export abstract class CatalogRepository {
+  abstract cards(filter: CatalogQuery): Promise<CardPage>;
+  abstract categories(): Promise<Category[]>;
   abstract version(): Promise<string>;
   abstract list(filter: CatalogQuery): Promise<Catalog>;
   abstract product(id: string): Promise<Product | null>;

@@ -2,12 +2,41 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { type Catalog, deliverySnapshot, type Product, streetLine } from '@nivo/types';
+import { artVersion, type Catalog, deliverySnapshot, type Product, streetLine } from '@nivo/types';
 import { parse } from 'dotenv';
+import type { Database } from '@/adapters/database/postgres/connection';
+import { Catalog as CatalogReader } from '@/adapters/database/postgres/repositories';
 import { authProvider, storageProvider } from '@/adapters/providers.module';
 import { createApp } from '@/app';
+import { ProviderFailure } from '@/common/errors';
 import { validate } from '@/config/environment';
 import { home, savedHome } from './address-fixture';
+
+test('catalog reads retry a lost connection once and surface other failures immediately', async () => {
+  let calls = 0;
+  let fault = 'ECONNRESET';
+  const reader = new CatalogReader({
+    async rows<T>() {
+      ++calls;
+      if (calls !== 2) throw Object.assign(new Error('read failed'), { code: fault });
+      return [{ version: '42' }] as T[];
+    },
+    async exec() {
+      throw new Error('Unexpected write');
+    },
+    async transaction() {
+      throw new Error('Unexpected transaction');
+    },
+    async onModuleDestroy() {},
+  } satisfies Database);
+  assert.equal(await reader.version(), '42');
+  assert.equal(calls, 2);
+  await assert.rejects(reader.version(), ProviderFailure);
+  assert.equal(calls, 4);
+  fault = '42P01';
+  await assert.rejects(reader.version(), /read failed/);
+  assert.equal(calls, 5);
+});
 
 const env = parse(readFileSync('.env.demo'));
 test('provider settings fail closed, secrets are never included in error text', () => {
@@ -82,6 +111,44 @@ test('Nest with real PostgreSQL schema, scoped sessions, files and atomic orders
   assert.ok(catalog.categories.length >= 14);
   assert.equal(catalog.products[0]?.variants.length, 27);
   assert.equal(((await (await call('catalog?category=fashion')).json()) as Catalog).total, 4);
+  const cards = (await (await call('catalog/browse/cards')).json()) as import('@nivo/types').CardPage;
+  assert.equal(cards.version, catalog.version);
+  assert.equal(cards.total, catalog.total);
+  assert.deepEqual(
+    cards.products,
+    catalog.products.map(({ id, brand, name, variants }) => ({
+      id,
+      brand,
+      name,
+      price: variants[0]?.price,
+      mrp: variants[0]?.mrp,
+      image: variants[0]?.image,
+      deal: variants.some((v) => v.price < v.mrp),
+    })),
+  );
+  assert.deepEqual(await (await call('catalog/browse/categories')).json(), catalog.categories);
+  for (const params of [
+    'category=fashion&sort=high&limit=2&page=2',
+    'q=PHONE-2',
+    'deals=yes&sort=low',
+  ]) {
+    const full = (await (await call(`catalog?${params}`)).json()) as Catalog;
+    const compact = (await (await call(`catalog/browse/cards?${params}`)).json()) as typeof cards;
+    assert.ok(full.products.length);
+    assert.equal(compact.total, full.total);
+    assert.deepEqual(
+      compact.products.map((p) => p.id),
+      full.products.map((p) => p.id),
+    );
+  }
+  const empty = (await (await call('catalog/browse/cards?page=900&sort=low')).json()) as typeof cards;
+  assert.deepEqual(empty.products, []);
+  assert.equal(empty.total, catalog.total);
+  const art = await call('art/phone.webp');
+  assert.equal(art.headers.get('content-type'), 'image/webp');
+  assert.match(art.headers.get('cache-control') ?? '', /public/);
+  const versioned = await call(`art/phone.webp?v=${artVersion}`);
+  assert.match(versioned.headers.get('cache-control') ?? '', /immutable/);
   const buyer = await login('shopper@example.test');
   const other = await login('admin@example.test');
   assert.equal((await call('addresses')).status, 401);
@@ -177,6 +244,7 @@ test('Nest with real PostgreSQL schema, scoped sessions, files and atomic orders
   assert.equal((await call('files?kind=avatar', 'POST', buyer, Buffer.from('invalid'))).status, 415);
   const { id } = await (await call('files?kind=avatar', 'POST', buyer, file)).json();
   assert.equal((await call(`files/${id}`)).status, 404);
+  assert.equal((await call(`files/${id}?width=128`, 'GET', buyer)).status, 404);
   assert.deepEqual(Buffer.from(await (await call(`files/${id}`, 'GET', buyer)).arrayBuffer()), file);
   assert.equal((await call(`files/${id}`, 'DELETE', buyer)).status, 200);
   assert.equal((await call(`files/${id}`, 'GET', buyer)).status, 404);

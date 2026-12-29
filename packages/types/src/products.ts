@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { gallery, optionScope, variantScope } from './display';
 
 const key = z
   .string()
@@ -95,25 +96,6 @@ export const productAction = z.strictObject({
   revision: z.number().int().positive(),
 });
 export type ProductAction = z.infer<typeof productAction>;
-export const variantScope = (id: string) => `variant:${id}`;
-export const optionScope = (name: string, value: string) => `option:${name}=${value}`;
-export function gallery(
-  product: Pick<ProductDocument, 'dimensions' | 'media'>,
-  variant: Pick<EditableVariant, 'id' | 'options'>,
-) {
-  const scopes = [
-    variantScope(variant.id),
-    ...product.dimensions
-      .filter((d) => d.visual)
-      .map((d) => optionScope(d.name, variant.options[d.name] ?? '')),
-    'all',
-  ];
-  for (const scope of scopes) {
-    const images = product.media.filter((m) => m.scope === scope);
-    if (images.length) return images;
-  }
-  return [];
-}
 export function optionKey(options: Record<string, string>) {
   return JSON.stringify(Object.entries(options).sort(([a], [b]) => a.localeCompare(b)));
 }

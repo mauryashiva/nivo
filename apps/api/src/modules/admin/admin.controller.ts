@@ -124,9 +124,13 @@ export class AdminController {
     await this.catalog.adjust(id.parse(slug), adjustment.parse(body));
     return { ok: true };
   }
-  @Get('files/:id') async preview(@Req() req: AdminRequest, @Param('id') fileId: string) {
+  @Get('files/:id') async preview(
+    @Req() req: AdminRequest,
+    @Param('id') fileId: string,
+    @Query('width') width?: string,
+  ) {
     const file = await this.files.find(z.uuid().parse(fileId), { adminId: req.admin.id });
-    return this.files.download(file);
+    return width === undefined ? this.files.download(file) : this.files.thumbnail(file, width);
   }
   @Post('files') upload(@Req() req: AdminRequest) {
     return this.files.upload({ adminId: req.admin.id }, 'product', req.body);
