@@ -1,4 +1,5 @@
 import { ApiError, friendlyError } from '@nivo/api-client';
+import { filePrefix, type Variant } from '@nivo/types';
 import { Button, Dialog, Photo } from '@nivo/ui';
 import { useState } from 'react';
 import { inventoryApi } from '@/api/inventory.api';
@@ -11,7 +12,7 @@ export function Editor({
 }: {
   selected: Selection;
   close: () => void;
-  refresh: () => void;
+  refresh: (saved?: Variant) => void;
 }) {
   const { product, variant } = selected;
   const [error, setError] = useState('');
@@ -36,7 +37,7 @@ export function Editor({
         image: variant.image,
       };
       await inventoryApi.adjust(variant.id, { price, mrp, stock, fileId, previous });
-      refresh();
+      refresh({ ...variant, price, mrp, stock, image: fileId ? filePrefix + fileId : variant.image });
       close();
     } catch (error) {
       if (fileId) await inventoryApi.discard(fileId).catch(() => undefined);
@@ -55,7 +56,7 @@ export function Editor({
     >
       <div className="flex items-center gap-4 mb-6">
         <div className="art size-20 p-2">
-          <Photo src={variant.image} />
+          <Photo size="card" src={variant.image} />
         </div>
         <div>
           <h3>{product.name}</h3>

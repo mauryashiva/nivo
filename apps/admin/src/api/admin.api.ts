@@ -1,7 +1,34 @@
 import { ApiError, request } from '@nivo/api-client';
 import type { AdminDirectory, AdminSession, AdminSummary, AdminUser, Order } from '@nivo/types';
 
-export async function adminRequest<T>(path: string, method = 'GET', body?: unknown, timeoutMs?: number) {
+// This module only runs in the admin tab. Retain setup and aggregate counts briefly.
+// Session, order, user and payment reads never enter the cache.
+const pending = new Map<string, { expires: number; value: Promise<unknown> }>();
+export function clearAdminCache() {
+  pending.clear();
+}
+export function adminRequest<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  timeoutMs?: number,
+): Promise<T> {
+  if (method !== 'GET') {
+    clearAdminCache();
+    return send<T>(path, method, body, timeoutMs).finally(clearAdminCache);
+  }
+  const ttl = path === 'products/setup' ? 60000 : path === 'summary' ? 10000 : 0;
+  if (!ttl) return send<T>(path, method, body, timeoutMs);
+  const cached = pending.get(path);
+  if (cached && cached.expires > Date.now()) return cached.value as Promise<T>;
+  const value = send<T>(path, method, body, timeoutMs).catch((error) => {
+    if (pending.get(path)?.value === value) pending.delete(path);
+    throw error;
+  });
+  pending.set(path, { expires: Date.now() + ttl, value });
+  return value;
+}
+async function send<T>(path: string, method = 'GET', body?: unknown, timeoutMs?: number) {
   try {
     return await request<T>(`admin/${path}`, method, body, '', timeoutMs);
   } catch (error) {

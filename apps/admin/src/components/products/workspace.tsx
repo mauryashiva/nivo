@@ -1,12 +1,22 @@
 import { friendlyError } from '@nivo/api-client';
 import type { ProductDocument, ProductSetup } from '@nivo/types';
+import { LoadingRows } from '@nivo/ui';
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { productsApi } from '@/api/products.api';
-import { Inventory } from '@/components/inventory/inventory';
-import { Attributes } from '@/components/products/attributes';
 import { CatalogList } from '@/components/products/catalog';
-import { ProductEditor } from '@/components/products/editor';
 import { duplicate, newProduct } from '@/lib/products';
+
+const ProductEditor = dynamic(
+  () => import('@/components/products/editor').then((m) => m.ProductEditor),
+  { loading: LoadingRows },
+);
+const Inventory = dynamic(() => import('@/components/inventory/inventory').then((m) => m.Inventory), {
+  loading: LoadingRows,
+});
+const Attributes = dynamic(() => import('@/components/products/attributes').then((m) => m.Attributes), {
+  loading: LoadingRows,
+});
 
 export function ProductWorkspace() {
   const [path, route] = useState(window.location.hash);
@@ -59,8 +69,8 @@ export function ProductWorkspace() {
     };
   }, [id, section, setup]);
   if (error) return <p role="alert">{error}</p>;
-  if (!setup) return <p>Loading catalog…</p>;
   if (section === 'inventory') return <Inventory />;
+  if (!setup) return <LoadingRows />;
   if (section === 'attributes') return <Attributes setup={setup} reload={() => refresh((n) => n + 1)} />;
   if (section === 'new' || section === 'edit' || section === 'copy')
     return document ? (
@@ -76,7 +86,7 @@ export function ProductWorkspace() {
         }}
       />
     ) : (
-      <p>Loading product…</p>
+      <LoadingRows />
     );
   return (
     <>

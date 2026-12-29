@@ -1,10 +1,10 @@
-import { friendlyError } from '@nivo/api-client';
-import { type AdminSummary, adminPageSize, type Category, type Order, paymentLabel } from '@nivo/types';
+import { catalogApi, friendlyError } from '@nivo/api-client';
+import type { AdminSummary, Category, Order } from '@nivo/types';
+import { adminPageSize, paymentLabel } from '@nivo/types/display';
 import { money } from '@nivo/ui';
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin.api';
-import { inventoryApi } from '@/api/inventory.api';
 import { paymentsApi } from '@/api/payments.api';
 import { sections } from '@/components/layout/navigation';
 import { Pager } from '@/components/shared/pager';
@@ -20,8 +20,8 @@ export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categ
     let active = true;
     async function load() {
       if (section === 'Categories') {
-        const result = await inventoryApi.list('', 1);
-        if (active) setCategories(result.categories);
+        const result = await catalogApi.categories();
+        if (active) setCategories(result);
       } else {
         const [data, receipts] = await Promise.all([adminApi.summary(), adminApi.orders(page)]);
         if (active) {

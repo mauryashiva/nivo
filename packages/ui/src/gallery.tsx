@@ -1,5 +1,6 @@
 'use client';
-import { gallery, type Product, type Variant } from '@nivo/types';
+import type { Product, Variant } from '@nivo/types';
+import { gallery } from '@nivo/types/display';
 import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
 import { Photo } from './primitives';
@@ -47,7 +48,7 @@ export function Gallery({
           aria-label="Zoom product image"
           onClick={() => zoom.current?.showModal()}
         >
-          <Photo src={current.src} alt={current.alt || product.name} />
+          <Photo priority size="detail" src={current.src} alt={current.alt || product.name} />
           <Maximize2 size={18} className="absolute bottom-4 right-4" />
         </button>
         {children}

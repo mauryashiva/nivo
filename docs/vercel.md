@@ -7,13 +7,13 @@ Use three Vercel projects connected to the same Git repository. The NestJS API r
 - Choose Node.js 24.x for each project. Enable **Include source files outside of the Root Directory** for the shared pnpm packages. Use [Corepack](https://vercel.com/docs/package-managers) with `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pnpm version pinned at the workspace root.
 - Use stable HTTPS names. The examples below are placeholders. The default Vercel domains work too.
 - Keep Vercel system environment variables enabled. Use separate preview data and secrets, and keep preview origins out of production.
-- Choose an API region close to the database. Leave the API framework and build settings in [vercel.json](../apps/api/vercel.json).
+- The API and storefront functions target Dublin (`dub1`) to stay close to the current database. If the database moves, update `regions` in both `apps/api/vercel.json` and `apps/client/vercel.json`. Leave the API framework and build settings in [vercel.json](../apps/api/vercel.json).
 
-| Project | Root directory | Framework | Build command |
-| --- | --- | --- | --- |
-| nivo-api | `apps/api` | NestJS | Defined in `vercel.json` |
-| nivo-admin | `apps/admin` | Next.js | `pnpm run build` |
-| nivo-client | `apps/client` | Next.js | `pnpm run build` |
+| Project     | Root directory | Framework | Build command            |
+| ----------- | -------------- | --------- | ------------------------ |
+| nivo-api    | `apps/api`     | NestJS    | Defined in `vercel.json` |
+| nivo-admin  | `apps/admin`   | Next.js   | `pnpm run build`         |
+| nivo-client | `apps/client`  | Next.js   | `pnpm run build`         |
 
 Both frontend build scripts compile `@nivo/types` before Next.js starts. Use the default pnpm build command and leave the Next.js output directory at its default. A direct `next build` skips the shared package build.
 
@@ -45,6 +45,7 @@ ADMIN_AUTH_PROVIDER=custom-jwt
 ```
 
 - Use a limited `DATABASE_URL` from the [Supabase transaction pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) for runtime traffic. Keep the pool small per instance and monitor connections. Use the session pooler or direct connection for migrations.
+- With `DATABASE_PROVIDER=supabase`, serverless runtime URLs at `*.pooler.supabase.com:5432` automatically use transaction pooling on port 6543. Use `SUPABASE_POOL_MODE=session` only if a session-based feature requires it. The application uses unnamed queries and transaction-local settings. Local servers and migrations retain their configured URLs.
 - Add the existing Supabase URL, publishable key, secret key and private bucket. Set the bucket file size limit to match `UPLOAD_MAX_BYTES`. Keep the session and admin lifetimes, admin JWT secret and upload limit from the API environment.
 - Generate a separate `CRON_SECRET` locally with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Save it as a sensitive API variable. Never put this value in a URL or frontend setting. Redeploy after rotating it.
 - For cash on delivery only, set `COD_ENABLED=true` and `ONLINE_PAYMENT_ENABLED=false`. For live online checkout, follow [Razorpay setup](payments.md) and use the API project's direct URL ending in `/api/payments/webhook`. Production rejects test keys. Confirm webhook delivery and automatic capture before accepting orders. Settle pending transactions before disabling an active gateway.
@@ -54,14 +55,22 @@ ADMIN_AUTH_PROVIDER=custom-jwt
 
 Deploy the API first, then admin and client. Check production access for the frontends, server callbacks and scheduler. Stop any old timer-based worker connected to the same production database.
 
-| Production GET path | Frequency | Purpose |
-| --- | --- | --- |
-| `/api/jobs/payments` | Every 15 minutes | Check expired payment holds and pending refunds |
-| `/api/jobs/cleanup` | Every 30 minutes | Delete unused product files and expired staging objects |
+| Production GET path  | Frequency        | Purpose                                                 |
+| -------------------- | ---------------- | ------------------------------------------------------- |
+| `/api/jobs/payments` | Every 15 minutes | Check expired payment holds and pending refunds         |
+| `/api/jobs/cleanup`  | Every 30 minutes | Delete unused product files and expired staging objects |
 
 [Vercel Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs) sends `Authorization: Bearer <CRON_SECRET>` to the production deployment. A request without the token should return 401. Check the first scheduled invocations for HTTP 200. A response with `skipped: true` means another invocation holds the job lease. Leases expire after six minutes if a function stops unexpectedly. Each job stops starting items after 210 seconds within the configured 300-second budget. Monitor failures, payment backlogs, storage cleanup and function timeouts. The built-in NestJS rate limiter is per instance. Configure shared ingress rate limits for sign-in, signup and upload endpoints.
 
 Check `/api/catalog`, `/api/addresses/pin/401209`, customer and admin sign-in, and a draft image preview using a file above 4 MiB. Verify checkout and webhook retries in an isolated environment before launch.
+
+### Catalog performance
+
+Verify `/api/catalog/browse/cards`, `/api/catalog/browse/categories` and `/api/art/phone.webp` before switching storefront traffic. The inventory endpoint `/api/catalog` retains the full variant list.
+
+The Next server reads the live catalog version once per render. Public pages and details use a 30-second cache and categories use one hour. Cache keys include the revision. Increment the revision in the same transaction as any new public catalog write, including category updates. Search terms, sessions, carts, orders and payment requests bypass this shared cache. The admin tab keeps setup for up to one minute and aggregate counts for ten seconds. Writes and sign-out clear these entries.
+
+Include `apps/api/public/art` in the API bundle. When replacing a bundled WebP under the same filename, bump `artVersion` in `packages/types/src/display.ts` and rebuild the apps. The public API caches versioned art for a year. Published uploads use unique file IDs. Their WebP previews can remain in browser caches for five minutes and CDN caches for one hour after removal. Purge the CDN for urgent removals. Admin previews and original downloads stay private and uncached.
 
 ### File handling
 

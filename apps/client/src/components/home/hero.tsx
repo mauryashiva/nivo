@@ -1,8 +1,9 @@
-import type { Product } from '@nivo/types';
+import type { ProductCard } from '@nivo/types';
 import { Photo } from '@nivo/ui';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { preload } from 'react-dom';
 
 const promotions = [
   {
@@ -21,21 +22,22 @@ const promotions = [
     id: 'bag',
   },
 ];
-export function Hero({ products }: { products: Product[] }) {
+export function Hero({ products }: { products: ProductCard[] }) {
   const slides = promotions.filter((promotion) => products.some((p) => p.id === promotion.id));
   const [index, setIndex] = useState(0);
   const slide = slides[index] ?? slides[0];
   const product = products.find((p) => p.id === slide?.id);
   if (!slide || !product) return null;
-  const cover = product.variants[0]?.image;
+  const cover = product.image;
   const useCampaign = cover === '/api/art/headphones.webp' && slide.id === 'headphones';
+  if (useCampaign) preload('/sound.webp', { as: 'image', fetchPriority: 'high' });
   return (
     <section
       aria-label="Featured collections"
       aria-roledescription="carousel"
       className={`hero slide-${promotions.indexOf(slide)}`}
     >
-      {cover && !useCampaign && <Photo className="campaign" src={cover} />}
+      {cover && !useCampaign && <Photo priority size="detail" className="campaign" src={cover} />}
       <div key={slide.id} className="hero-copy" aria-live="polite">
         <div className="eyebrow">
           <i />

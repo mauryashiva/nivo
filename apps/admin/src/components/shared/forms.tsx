@@ -4,11 +4,9 @@ import { Button, PhoneField } from '@nivo/ui';
 import { Eye, EyeOff } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 
-type Schema = {
-  safeParse: (
-    value: unknown,
-  ) => { success: true; data: unknown } | { success: false; error: { issues: { message: string }[] } };
-};
+type Schema =
+  'adminCredentials' | 'adminSignup' | 'adminChange' | 'adminPassword' | 'adminProfile' | 'adminCreate';
+const validation = () => import('@nivo/types');
 export function AdminForm({
   schema,
   save,
@@ -25,17 +23,21 @@ export function AdminForm({
   return (
     <form
       className="grid gap-4"
+      onFocus={() => {
+        void validation().catch(() => undefined);
+      }}
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
-        const result = schema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-        if (!result.success) {
-          setError(result.error.issues[0]?.message ?? 'Check your details.');
-          return;
-        }
+        const fields = Object.fromEntries(new FormData(e.currentTarget));
         setBusy(true);
         setError('');
         try {
+          const result = (await validation())[schema].safeParse(fields);
+          if (!result.success) {
+            setError(result.error.issues[0]?.message ?? 'Check your details.');
+            return;
+          }
           await save(result.data);
         } catch (e) {
           setError(friendlyError(e));

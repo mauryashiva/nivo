@@ -254,7 +254,7 @@ export function Media({
           onClose={() => show(undefined)}
         >
           {dialog.kind === 'preview' ? (
-            <Photo className="w-full" src={previewUrl(current.src)} alt={current.alt} />
+            <Photo size="detail" className="w-full" src={previewUrl(current.src)} alt={current.alt} />
           ) : (
             <>
               <p>

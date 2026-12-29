@@ -1,4 +1,4 @@
-import type { Catalog, Product, Variant } from '@nivo/types';
+import type { Product, Storefront, Variant } from '@nivo/types';
 export type Line = { productId: string; name: string; variant: Variant; quantity: number };
 export type Saved = { id: string; name: string; image: string; price: number };
 export type Panel =
@@ -19,5 +19,5 @@ export type Selection = {
   page?: string;
   all?: string;
 };
-export type StoreProps = { catalog: Catalog; filter: Selection; product?: Product; variant?: string };
+export type StoreProps = { catalog: Storefront; filter: Selection; product?: Product; variant?: string };
 export type Shopping = { bag: Line[]; saved: Saved[]; pin: string };

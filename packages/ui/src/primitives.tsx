@@ -1,6 +1,7 @@
 'use client';
+import { artVersion, imageWidths } from '@nivo/types/display';
 import { X } from 'lucide-react';
-import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from 'react';
 
 export function Brand() {
   return (
@@ -16,17 +17,55 @@ export function Brand() {
 export function Button({ className = '', ...props }: ComponentProps<'button'>) {
   return <button type="button" className={`btn ${className}`} {...props} />;
 }
+const sizes = {
+  thumb: '80px',
+  card: '(min-width: 1200px) 260px, (min-width: 600px) 30vw, 46vw',
+  detail: '(min-width: 900px) 560px, 94vw',
+};
 export function Photo({
   src,
   alt = '',
   className = '',
+  priority = false,
+  size = 'thumb',
 }: {
   src: string;
   alt?: string;
   className?: string;
+  priority?: boolean;
+  size?: keyof typeof sizes;
 }) {
+  const [failed, setFailed] = useState('');
+  const responsive = /^\/api\/(admin\/)?files\/[a-f0-9-]+$/i.test(src) && failed !== src;
+  const source = src.startsWith('/api/art/') ? `${src}?v=${artVersion}` : src;
   return (
-    <img loading="lazy" width="324" height="324" alt={alt} className={`photo ${className}`} src={src} />
+    <img
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      width="324"
+      height="324"
+      alt={alt}
+      className={`photo ${className}`}
+      src={source}
+      sizes={responsive ? sizes[size] : undefined}
+      srcSet={
+        responsive
+          ? imageWidths.map((width) => `${source}?width=${width} ${width}w`).join(', ')
+          : undefined
+      }
+      onError={responsive ? () => setFailed(src) : undefined}
+    />
+  );
+}
+export function LoadingRows() {
+  return (
+    <div role="status" className="grid gap-4 p-5">
+      <span className="sr-only">Loading…</span>
+      <div className="skeleton h-7 w-1/3" />
+      <div className="skeleton h-14" />
+      <div className="skeleton h-14" />
+      <div className="skeleton h-14" />
+    </div>
   );
 }
 export function Dialog({

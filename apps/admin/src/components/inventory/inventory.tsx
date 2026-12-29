@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { Catalog } from '@nivo/types';
-import { Button, money, Photo } from '@nivo/ui';
+import { Button, LoadingRows, money, Photo } from '@nivo/ui';
 import { ArrowLeft, ArrowRight, Boxes, Layers, PackageSearch, Pencil, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { inventoryApi } from '@/api/inventory.api';
@@ -19,16 +19,19 @@ export function Inventory() {
   useEffect(() => {
     let active = true;
     setError('');
-    const timer = setTimeout(() => {
-      inventoryApi
-        .list(q, page)
-        .then((data) => {
-          if (active) setCatalog(data);
-        })
-        .catch((e) => {
-          if (active) setError(friendlyError(e));
-        });
-    }, 180);
+    const timer = setTimeout(
+      () => {
+        inventoryApi
+          .list(q, page)
+          .then((data) => {
+            if (active) setCatalog(data);
+          })
+          .catch((e) => {
+            if (active) setError(friendlyError(e));
+          });
+      },
+      q ? 180 : 0,
+    );
     return () => {
       active = false;
       clearTimeout(timer);
@@ -84,7 +87,7 @@ export function Inventory() {
             {error}
           </p>
         )}
-        {!catalog && !error && <p className="p-6">Loading inventory…</p>}
+        {!catalog && !error && <LoadingRows />}
         {catalog && (!catalog.total || (low && !lowCount)) && (
           <p className="p-6">No matching variants on this page.</p>
         )}
@@ -144,7 +147,23 @@ export function Inventory() {
         <Editor
           selected={selected}
           close={() => select(undefined)}
-          refresh={() => refresh((n) => n + 1)}
+          refresh={(saved) => {
+            if (!saved) return refresh((n) => n + 1);
+            setCatalog(
+              (current) =>
+                current && {
+                  ...current,
+                  products: current.products.map((product) =>
+                    product.id !== selected.product.id
+                      ? product
+                      : {
+                          ...product,
+                          variants: product.variants.map((v) => (v.id === saved.id ? saved : v)),
+                        },
+                  ),
+                },
+            );
+          }}
         />
       )}
     </section>

@@ -1,7 +1,8 @@
-import type { Category, Product, Variant } from '@nivo/types';
+import type { Category, Product, ProductCard, Variant } from '@nivo/types';
 import { Button, discount, Gallery, money, Photo, VariantChoices } from '@nivo/ui';
 import { ChevronRight, Heart, ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 export function Categories({ categories, full = false }: { categories: Category[]; full?: boolean }) {
@@ -32,7 +33,7 @@ function Favorite({ saved, save }: Actions) {
     </button>
   );
 }
-function Price({ variant: v }: { variant: Variant }) {
+function Price({ variant: v }: { variant: Pick<Variant, 'price' | 'mrp'> }) {
   return (
     <div className="price">
       <strong>{money(v.price)}</strong>
@@ -40,20 +41,27 @@ function Price({ variant: v }: { variant: Variant }) {
     </div>
   );
 }
-export function Card({ product, saved, save }: { product: Product } & Actions) {
-  const v = product.variants[0];
-  if (!v) return null;
-  const off = discount(v.price, v.mrp);
+export function Card({ product, saved, save }: { product: ProductCard } & Actions) {
+  const router = useRouter();
+  const href = `/products/${product.id}`;
+  const prefetch = () => router.prefetch(href);
+  const off = discount(product.price, product.mrp);
   return (
     <article className="card">
-      <Link href={`/products/${product.id}`}>
+      <Link
+        href={href}
+        prefetch={false}
+        onMouseEnter={prefetch}
+        onFocus={prefetch}
+        onTouchStart={prefetch}
+      >
         <div className="art">
           {off > 0 && <span className="deal">{off}% off</span>}
-          <Photo src={v.image} />
+          <Photo src={product.image} alt={product.name} size="card" />
         </div>
         <p className="muted">{product.brand}</p>
         <h3>{product.name}</h3>
-        <Price variant={v} />
+        <Price variant={product} />
       </Link>
       <Favorite saved={saved} save={save} />
     </article>

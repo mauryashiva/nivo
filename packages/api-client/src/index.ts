@@ -42,7 +42,9 @@ export const accountApi = {
   logout: () => request('auth/logout', 'POST'),
 };
 export const catalogApi = {
-  version: () => request<{ version: string }>('catalog/changes/version'),
+  version: (origin?: string) =>
+    request<{ version: string }>('catalog/changes/version', 'GET', undefined, origin),
+  categories: () => request<import('@nivo/types').Category[]>('catalog/browse/categories'),
   list: (query: string, origin?: string) =>
     request<Catalog>(`catalog?${query}`, 'GET', undefined, origin),
   detail: (slug: string, origin?: string) =>

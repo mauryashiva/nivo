@@ -1,4 +1,4 @@
-import { adminPageSize } from '@nivo/types';
+import { adminPageSize } from '@nivo/types/display';
 import { Button } from '@nivo/ui';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 export function Pager({

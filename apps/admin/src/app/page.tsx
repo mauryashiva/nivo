@@ -1,32 +1,56 @@
 'use client';
 import { friendlyError } from '@nivo/api-client';
-import { type AdminSession, type AdminUser, adminChange } from '@nivo/types';
-import { Button } from '@nivo/ui';
-import { useCallback, useEffect, useState } from 'react';
-import { adminApi } from '@/api/admin.api';
+import type { AdminSession, AdminUser } from '@nivo/types';
+import { Button, LoadingRows } from '@nivo/ui';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { adminApi, clearAdminCache } from '@/api/admin.api';
 import { Access } from '@/components/auth/access';
 import { AdminHeader } from '@/components/layout/header';
 import { isSection, Navigation, type Section } from '@/components/layout/navigation';
-import { Overview } from '@/components/layout/overview';
-import { PaymentList, PaymentSettings } from '@/components/payments/payments';
-import { ProductWorkspace } from '@/components/products/workspace';
 import { AdminForm, PasswordField, PasswordPair } from '@/components/shared/forms';
-import { Users } from '@/components/users/users';
+
+const Overview = dynamic(() => import('@/components/layout/overview').then((m) => m.Overview), {
+  loading: LoadingRows,
+});
+const Users = dynamic(() => import('@/components/users/users').then((m) => m.Users), {
+  loading: LoadingRows,
+});
+const ProductWorkspace = dynamic(
+  () => import('@/components/products/workspace').then((m) => m.ProductWorkspace),
+  { loading: LoadingRows },
+);
+const PaymentList = dynamic(() => import('@/components/payments/payments').then((m) => m.PaymentList), {
+  loading: LoadingRows,
+});
+const PaymentSettings = dynamic(
+  () => import('@/components/payments/payments').then((m) => m.PaymentSettings),
+  { loading: LoadingRows },
+);
 
 export default function Page() {
   const [session, setSession] = useState<AdminSession>();
   const [message, notice] = useState('');
   const [page, navigate] = useState<Section>('Dashboard');
   const [open, show] = useState(false);
+  const owner = useRef<string | undefined>(undefined);
+  const request = useRef(0);
   const refresh = useCallback(async () => {
     try {
-      setSession(await adminApi.session());
+      const current = ++request.current;
+      const next = await adminApi.session();
+      if (current !== request.current) return;
+      if (owner.current !== next.user?.id || !next.user) clearAdminCache();
+      owner.current = next.user?.id;
+      setSession(next);
     } catch (e) {
       notice(friendlyError(e));
     }
   }, []);
   const end = useCallback(
     (text: string) => {
+      clearAdminCache();
+      owner.current = undefined;
       setSession((s) => s && { ...s, user: null });
       notice(text);
       show(false);
@@ -49,7 +73,9 @@ export default function Page() {
     window.addEventListener('hashchange', route);
     window.addEventListener('admin-expired', expired);
     window.addEventListener('focus', refresh);
-    const timer = setInterval(refresh, 60000);
+    const timer = setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 60000);
     return () => {
       window.removeEventListener('hashchange', route);
       window.removeEventListener('admin-expired', expired);
@@ -58,6 +84,9 @@ export default function Page() {
     };
   }, [end, refresh]);
   function update(user: AdminUser) {
+    ++request.current;
+    clearAdminCache();
+    owner.current = user.id;
     setSession((s) => s && { ...s, user, initial: false });
     notice('');
   }
@@ -73,7 +102,7 @@ export default function Page() {
     return <Access session={session} onLogin={update} refresh={refresh} notice={message} />;
   const user = session.user;
   return (
-    <div className="workspace">
+    <div className="workspace" key={user.id}>
       <Navigation current={page} open={open} close={() => show(false)} logout={logout} />
       <div className="min-w-0">
         <AdminHeader user={user} onMenu={() => show(true)} />
@@ -125,7 +154,7 @@ export default function Page() {
               </div>
               <section className="panel max-w-md p-6">
                 <AdminForm
-                  schema={adminChange}
+                  schema="adminChange"
                   submit="Change password"
                   save={async (data) => {
                     await adminApi.change(data);

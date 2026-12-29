@@ -1,29 +1,32 @@
 'use client';
 import { catalogApi, friendlyError, ordersApi } from '@nivo/api-client';
-import {
-  type Order,
-  type OrderRequest,
-  type PaymentSession,
-  type Product,
-  paymentLabel,
-} from '@nivo/types';
-import { Button, Dialog, Login, money, Photo, useAccount } from '@nivo/ui';
+import type { Order, OrderRequest, PaymentSession, Product, ProductCard } from '@nivo/types';
+import { paymentLabel } from '@nivo/types/display';
+import { Button, Dialog, LoadingRows, Login, money, Photo, useAccount } from '@nivo/ui';
 import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { paymentsApi } from '@/api/payments.api';
 import { refreshProducts } from '@/api/shopping.api';
-import { AddressBook } from '@/components/addresses/address-book';
-import { GuestPin } from '@/components/addresses/pin-code';
 import { useAddresses } from '@/components/addresses/use-addresses';
-import { Checkout } from '@/components/checkout/checkout';
 import { Hero } from '@/components/home/hero';
 import { Header } from '@/components/layout/header';
 import { Card, Categories, Details } from '@/components/product/products';
-import { openPayment } from '@/lib/payments';
 import { browse } from '@/lib/shop';
 import type { Line, Panel, Shopping, StoreProps } from '@/types/store';
+
+const AddressBook = dynamic(
+  () => import('@/components/addresses/address-book').then((m) => m.AddressBook),
+  { loading: LoadingRows },
+);
+const Checkout = dynamic(() => import('@/components/checkout/checkout').then((m) => m.Checkout), {
+  loading: LoadingRows,
+});
+const GuestPin = dynamic(() => import('@/components/addresses/pin-code').then((m) => m.GuestPin), {
+  loading: LoadingRows,
+});
 
 const titles = {
   account: 'Your account',
@@ -161,9 +164,9 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
     localStorage.setItem('shopping', JSON.stringify(next));
     orderKey.current = '';
   }
-  function favorite(p: Product) {
+  function favorite(p: Product | ProductCard) {
     const included = saved.some((x) => x.id === p.id);
-    const v = p.variants[0];
+    const v = 'variants' in p ? p.variants[0] : p;
     return {
       saved: included,
       save: () => {
@@ -207,6 +210,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
         await new Promise<void>((done) =>
           requestAnimationFrame(() => requestAnimationFrame(() => done())),
         );
+        const { openPayment } = await import('@/lib/payments');
         const proof = await openPayment(result, session?.user?.email ?? '');
         setPaying(false);
         if (!proof) return;
@@ -338,12 +342,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
             </div>
           )}
           <div className="products">
-            {(product
-              ? rows.slice(0, 5)
-              : home
-                ? rows.filter((p) => p.variants.some((v) => v.price < v.mrp))
-                : rows
-            ).map((p) => (
+            {(product ? rows.slice(0, 5) : home ? rows.filter((p) => p.deal) : rows).map((p) => (
               <Card key={p.id} product={p} {...favorite(p)} />
             ))}
           </div>

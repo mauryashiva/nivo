@@ -1,5 +1,5 @@
 import { friendlyError } from '@nivo/api-client';
-import { type AdminSession, type AdminUser, adminCredentials, adminSignup } from '@nivo/types';
+import type { AdminSession, AdminUser } from '@nivo/types';
 import { Brand, Button, Dialog, ThemeControls } from '@nivo/ui';
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
@@ -58,7 +58,7 @@ export function Access({
           {session ? (
             <>
               <AdminForm
-                schema={adminCredentials}
+                schema="adminCredentials"
                 submit="Sign in"
                 save={async (input) => onLogin(await adminApi.login(input))}
               >
@@ -115,7 +115,7 @@ export function Access({
       {register && (
         <Dialog title={setup ? 'Set up first admin' : 'Admin signup'} onClose={() => open(false)}>
           <AdminForm
-            schema={adminSignup}
+            schema="adminSignup"
             submit="Create account"
             save={async (data) => {
               await adminApi.signup(data);

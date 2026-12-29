@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { ProductAction, ProductPage, ProductRow, ProductSetup } from '@nivo/types';
-import { Button, Dialog, money, Photo, SearchSelect } from '@nivo/ui';
+import { Button, Dialog, LoadingRows, money, Photo, SearchSelect } from '@nivo/ui';
 import {
   Archive,
   Copy,
@@ -33,22 +33,25 @@ export function CatalogList({ setup }: { setup: ProductSetup }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh after a write
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(() => {
-      const query = new URLSearchParams({ q, page: String(page) });
-      if (category) query.set('category', category);
-      if (status) query.set('status', status);
-      productsApi
-        .list(query)
-        .then((data) => {
-          if (active) {
-            setData(data);
-            fail('');
-          }
-        })
-        .catch((e) => {
-          if (active) fail(friendlyError(e));
-        });
-    }, 160);
+    const timer = setTimeout(
+      () => {
+        const query = new URLSearchParams({ q, page: String(page) });
+        if (category) query.set('category', category);
+        if (status) query.set('status', status);
+        productsApi
+          .list(query)
+          .then((data) => {
+            if (active) {
+              setData(data);
+              fail('');
+            }
+          })
+          .catch((e) => {
+            if (active) fail(friendlyError(e));
+          });
+      },
+      q ? 160 : 0,
+    );
     return () => {
       active = false;
       clearTimeout(timer);
@@ -147,7 +150,7 @@ export function CatalogList({ setup }: { setup: ProductSetup }) {
           <span>Stock</span>
           <span>Status</span>
         </div>
-        {!data && !error && <p className="p-6">Loading products…</p>}
+        {!data && !error && <LoadingRows />}
         {error && !menu && (
           <p role="alert" className="p-6">
             {error}

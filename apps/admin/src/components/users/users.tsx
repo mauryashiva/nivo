@@ -1,12 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
-import {
-  type AdminDirectory,
-  type AdminUser,
-  adminCreate,
-  adminPassword,
-  adminProfile,
-} from '@nivo/types';
-import { Button, Dialog } from '@nivo/ui';
+import type { AdminDirectory, AdminUser } from '@nivo/types';
+import { Button, Dialog, LoadingRows } from '@nivo/ui';
 import { Check, Copy, KeyRound, MailPlus, Pencil, Plus, Power, Search, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin.api';
@@ -31,16 +25,19 @@ export function Users({ me, onEdit }: { me: AdminUser; onEdit: (user: AdminUser)
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh after a write
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(() => {
-      adminApi
-        .directory(query, page)
-        .then((result) => {
-          if (active) setDirectory(result);
-        })
-        .catch((e) => {
-          if (active) fail(friendlyError(e));
-        });
-    }, 180);
+    const timer = setTimeout(
+      () => {
+        adminApi
+          .directory(query, page)
+          .then((result) => {
+            if (active) setDirectory(result);
+          })
+          .catch((e) => {
+            if (active) fail(friendlyError(e));
+          });
+      },
+      query ? 180 : 0,
+    );
     return () => {
       active = false;
       clearTimeout(timer);
@@ -152,7 +149,7 @@ export function Users({ me, onEdit }: { me: AdminUser; onEdit: (user: AdminUser)
             />
           </label>
         </div>
-        {!directory && !error && <p className="p-6">Loading users…</p>}
+        {!directory && !error && <LoadingRows />}
         {directory && !directory.users.length && <p className="p-6">No users found.</p>}
         <div className="user-row labels">
           <span>User</span>
@@ -222,7 +219,7 @@ export function Users({ me, onEdit }: { me: AdminUser; onEdit: (user: AdminUser)
       {(action?.kind === 'add' || action?.kind === 'edit') && (
         <Dialog title={target ? 'Edit user' : 'Add user'} onClose={close}>
           <AdminForm
-            schema={target ? adminProfile : adminCreate}
+            schema={target ? 'adminProfile' : 'adminCreate'}
             submit={target ? 'Save changes' : 'Save user'}
             save={async (input) => {
               const user = await adminApi.save(input, target?.id);
@@ -241,7 +238,7 @@ export function Users({ me, onEdit }: { me: AdminUser; onEdit: (user: AdminUser)
       {action?.kind === 'reset' && (
         <Dialog title="Reset password" onClose={close}>
           <AdminForm
-            schema={adminPassword}
+            schema="adminPassword"
             submit="Reset password"
             save={async (input) => {
               await adminApi.reset(action.user.id, input);

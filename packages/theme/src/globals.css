@@ -296,6 +296,16 @@
     transform: translateY(8px);
   }
 }
+.skeleton {
+  background: var(--line);
+  border-radius: var(--radius-sm);
+  animation: loading-pulse 1.3s ease-in-out infinite alternate;
+}
+@keyframes loading-pulse {
+  to {
+    opacity: 0.42;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
