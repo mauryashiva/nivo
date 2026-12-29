@@ -10,6 +10,14 @@ import { ObjectStorage } from '@/modules/ports';
 
 const env = parse(readFileSync('.env.demo'));
 const secret = randomUUID();
+const deployment = JSON.parse(readFileSync('vercel.json', 'utf8'));
+
+test('Vercel can discover NestJS before the build creates dist', () => {
+  assert.equal(deployment.framework, 'nestjs');
+  for (const pattern of Object.keys(deployment.functions ?? {})) {
+    assert.ok(!pattern.startsWith('dist/'), `Generated function pattern: ${pattern}`);
+  }
+});
 
 test('Vercel selects serverless automatically and requires secure production settings', () => {
   const config = {
@@ -62,7 +70,6 @@ test('cron authentication, cross-instance leases and staged uploads with disposa
   await leases.release('payments', randomUUID());
   assert.deepEqual(await (await run('payments')).json(), { skipped: true });
   await leases.release('payments', owner);
-  const deployment = JSON.parse(readFileSync('vercel.json', 'utf8'));
   assert.ok(!('crons' in deployment));
   for (const job of ['payments', 'cleanup']) {
     const { path, requestMethod } = deployment.schedules[job];

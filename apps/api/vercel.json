@@ -3,9 +3,6 @@
   "framework": "nestjs",
   "buildCommand": "pnpm --filter @nivo/types build && pnpm run build",
   "outputDirectory": "dist",
-  "functions": {
-    "dist/main.js": { "maxDuration": 300, "includeFiles": "{data/india-pincodes.json.gz,public/art/**}" }
-  },
   "schedules": {
     "payments": { "path": "/api/jobs/payments", "schedule": "*/15 * * * *", "requestMethod": "GET" },
     "cleanup": { "path": "/api/jobs/cleanup", "schedule": "*/30 * * * *", "requestMethod": "GET" }

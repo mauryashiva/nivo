@@ -15,7 +15,7 @@ Use three Vercel projects connected to the same Git repository. The NestJS API r
 | nivo-admin | `apps/admin` | Next.js | `pnpm --filter @nivo/types build && pnpm run build` |
 | nivo-client | `apps/client` | Next.js | `pnpm --filter @nivo/types build && pnpm run build` |
 
-The API builds the shared types and compiles TypeScript with decorator metadata and resolved aliases. [Vercel's NestJS integration](https://vercel.com/docs/frameworks/backend/nestjs) starts the compiled entry point. The function includes the Indian PIN directory and sample product images.
+The API builds the shared types and compiles TypeScript with decorator metadata and resolved aliases. [Vercel's NestJS integration](https://vercel.com/docs/frameworks/backend/nestjs) starts the compiled entry point. Leave function patterns unset. Vercel validates them before the build creates `dist/main.js`. The function includes the Indian PIN directory and sample product images. Keep the [project function duration](https://vercel.com/docs/functions/configuring-functions/duration) at 300 seconds for background jobs.
 
 **Personal testing on Hobby.** The API uses [Vercel Schedules](https://vercel.com/docs/schedules/migrate-from-cron-jobs) with authenticated GET requests. Both jobs together use 4,464 scheduled runs in 31 days. The [Hobby allowance](https://vercel.com/docs/schedules/limits) is 5,000 runs per team per billing period, including manual runs and other projects. Hobby spreads each start across a 15-minute window, so expired holds can remain reserved until a later check.
 
