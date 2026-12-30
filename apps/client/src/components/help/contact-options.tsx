@@ -1,12 +1,18 @@
-import { ArrowUpRight, Mail, MessageCircle, Phone } from 'lucide-react';
+import { ArrowUpRight, Mail, MessageCircle, Phone, ReceiptText } from 'lucide-react';
 import { support } from '@/config/store-info';
 
 const contacts = [
   {
-    label: 'Email',
+    label: 'Customer support',
     value: support.email,
     icon: Mail,
     href: `mailto:${support.email}`,
+  },
+  {
+    label: 'Billing and payments',
+    value: support.billingEmail,
+    icon: ReceiptText,
+    href: `mailto:${support.billingEmail}`,
   },
   {
     label: 'Call',

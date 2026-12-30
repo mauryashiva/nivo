@@ -142,11 +142,20 @@
   margin-top: 22px;
 }
 @media (max-width: 459px) {
+  .help-article .help-contact a {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-inline: 10px;
+    gap: 8px;
+    font-size: 0.875rem;
+  }
   .help-header .brand {
     font-size: 1.65rem;
   }
   .help-header .brand svg {
     width: 30px;
+  }
+  .help-contact a > svg:last-child {
+    display: none;
   }
   .help-title {
     flex-direction: column;

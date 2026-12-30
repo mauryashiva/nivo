@@ -9,15 +9,20 @@ type Article = {
   sections: { heading: string; body: ReactNode }[];
 };
 
+function Email({ address }: { address: string }) {
+  return <a href={`mailto:${address}`}>{address}</a>;
+}
+
 export const articles: Record<(typeof helpPaths)[Topic], Article> = {
   [helpPaths.contact]: {
     intro: 'Have a question about a product, order or payment? Choose the easiest way to reach Nivo.',
     sections: [
-      { heading: 'Customer support', body: <ContactOptions /> },
+      { heading: 'Get in touch', body: <ContactOptions /> },
       {
         heading: 'Help with an order',
         body: (
           <p>
+            For delivery, cancellation or return requests, email <Email address={support.email} />.
             Include your order number, the item name and a short description of what happened. You can
             find your order number in <strong>Account → Recent orders</strong>.
           </p>
@@ -27,8 +32,9 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
         heading: 'Payment questions',
         body: (
           <p>
-            For a missing payment, include the amount, date and transaction reference. Never share a
-            password, OTP, UPI PIN, CVV or full card number.
+            For payment issues, invoices or refund status, email <Email address={support.billingEmail} />
+            . Include the amount, date and transaction reference. Never share a password, OTP, UPI PIN,
+            CVV or full card number.
           </p>
         ),
       },
@@ -36,8 +42,8 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
         heading: 'Complaints and privacy requests',
         body: (
           <p>
-            Email <a href={`mailto:${support.email}`}>{support.email}</a> with “Complaint” or “Privacy
-            request” in the subject. Tell us what you need help with and how we can reach you.
+            Email <Email address={support.email} /> with “Complaint” or “Privacy request” in the subject.
+            Tell us what you need help with and how we can reach you.
           </p>
         ),
       },
@@ -72,7 +78,7 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
           <p>
             Allow {delivery.estimate} from the date you place your order. This is an estimate. Local
             disruptions or an incomplete address can delay delivery. If your order hasn’t arrived after
-            that window, contact us with your order number.
+            that window, email <Email address={support.email} /> with your order number.
           </p>
         ),
       },
@@ -95,9 +101,10 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
         heading: 'Before dispatch',
         body: (
           <p>
-            <Link href={helpPaths.contact}>Call, email or WhatsApp us</Link> with your order number and
-            the items you want to cancel. We’ll check whether they have shipped. A request is complete
-            when we confirm the cancellation.
+            Email <Email address={support.email} /> or{' '}
+            <Link href={helpPaths.contact}>call or WhatsApp us</Link> with your order number and the
+            items you want to cancel. We’ll check whether they have shipped. A request is complete when
+            we confirm the cancellation.
           </p>
         ),
       },
@@ -137,7 +144,7 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
               After we initiate a standard online refund, allow 3–5 working days for processing and a
               further 5–7 working days for your bank to credit the amount. Timing can vary. See{' '}
               <a href="https://razorpay.com/docs/payments/refunds/normal/">Razorpay’s refund guide</a> or
-              contact us with your payment reference.
+              email <Email address={support.billingEmail} /> with your payment reference.
             </p>
           </>
         ),
@@ -195,8 +202,8 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
           <p>
             Use <strong>Account → My addresses</strong> to edit or delete a saved address. Existing order
             records keep their original delivery details. We retain records needed to process purchases,
-            handle disputes and meet legal obligations. <Link href={helpPaths.contact}>Contact us</Link>{' '}
-            to request access, correction or deletion of your information.
+            handle disputes and meet legal obligations. Email <Email address={support.email} /> to
+            request access, correction or deletion of your information.
           </p>
         ),
       },
@@ -210,8 +217,8 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
         heading: 'Your account',
         body: (
           <p>
-            Use accurate contact and delivery details. Keep your sign-in credentials private and tell us
-            promptly if you notice an order you didn’t place.
+            Use accurate contact and delivery details. Keep your sign-in credentials private. If you
+            notice an order you didn’t place, email <Email address={support.email} /> promptly.
           </p>
         ),
       },
@@ -231,7 +238,8 @@ export const articles: Record<(typeof helpPaths)[Topic], Article> = {
           <p>
             Choose an available payment method at checkout. For cash on delivery, pay when the order
             arrives. For online payment, wait for confirmation. If you see a debit while an order is
-            pending, check <strong>Account → Recent orders</strong> and contact us before paying again.
+            pending, check <strong>Account → Recent orders</strong> and email{' '}
+            <Email address={support.billingEmail} /> before paying again.
           </p>
         ),
       },

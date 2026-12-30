@@ -1,6 +1,7 @@
 // Public storefront information. Never use account credentials or private admin details here.
 export const support = {
-  email: 'qyverion@gmail.com',
+  email: 'support@shivamaurya.in',
+  billingEmail: 'billing@shivamaurya.in',
   phone: '+91 93707 60652',
 };
 export const delivery = {

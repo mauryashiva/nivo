@@ -26,7 +26,17 @@ test('Help pages work without sign-in and preserve the storefront theme', async 
     /^https:\/\/wa.me\/91\d{10}$/,
   );
   await expect(article.getByRole('link', { name: /^Call/ })).toHaveAttribute('href', /^tel:\+91\d{10}$/);
-  await expect(article.getByRole('link', { name: /^Email/ })).toHaveAttribute('href', /^mailto:/);
+  const contacts = article.locator('address');
+  const support = 'support@shivamaurya.in';
+  const billing = 'billing@shivamaurya.in';
+  for (const [label, email] of [
+    ['Customer support', support],
+    ['Billing and payments', billing],
+  ] as const) {
+    const link = contacts.getByRole('link', { name: new RegExp(label) });
+    await expect(link).toContainText(email);
+    await expect(link).toHaveAttribute('href', `mailto:${email}`);
+  }
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 820 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -36,9 +46,11 @@ test('Help pages work without sign-in and preserve the storefront theme', async 
   await links.filter({ hasText: 'Shipping and delivery' }).click();
   await expect(article).toContainText('Free delivery on all orders');
   await expect(article).toContainText('2–4 days');
+  await expect(article.getByText(support, { exact: true })).toHaveAttribute('href', `mailto:${support}`);
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'Dark');
   await links.filter({ hasText: 'Cancellation and refunds' }).click();
   await expect(article).toContainText('before dispatch');
+  await expect(article.getByText(billing, { exact: true })).toHaveAttribute('href', `mailto:${billing}`);
   for (const topic of ['Terms and conditions', 'Privacy policy', 'About us']) {
     await links.filter({ hasText: topic }).click();
     await expect(page.getByRole('heading', { name: topic, level: 1 })).toBeVisible();
