@@ -2,6 +2,7 @@ import type { Category } from '@nivo/types';
 import { Brand, ThemeControls } from '@nivo/ui';
 import {
   ChevronDown,
+  CircleHelp,
   Heart,
   House,
   LayoutGrid,
@@ -123,7 +124,18 @@ export function Header({ open, count, query, pin, loggedIn, categories }: Props)
               Today’s deals
             </Link>
           </nav>
-          <ThemeControls />
+          <div className="store-tools">
+            <Link
+              href="/help"
+              className="shop-help"
+              aria-label="Help and policies"
+              title="Help and policies"
+            >
+              <CircleHelp size={20} aria-hidden="true" />
+              <span>Help</span>
+            </Link>
+            <ThemeControls />
+          </div>
         </div>
       </header>
       <nav className="tabs" aria-label="Main">

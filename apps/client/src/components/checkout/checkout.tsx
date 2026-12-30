@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { paymentsApi } from '@/api/payments.api';
 import { AddressDetails, AddressStatus } from '@/components/addresses/address-book';
 import type { AddressBookState } from '@/components/addresses/use-addresses';
+import { helpPaths } from '@/lib/help';
 import type { Line } from '@/types/store';
 
 export function Checkout({
@@ -117,6 +118,30 @@ export function Checkout({
       {(demo || (online && methods?.mode === 'test')) && (
         <p className="muted text-sm">Test order only. No real payment or delivery.</p>
       )}
+      <nav
+        aria-label="Shopping policies (open in a new tab)"
+        className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-accent"
+      >
+        {(
+          [
+            ['Shipping', helpPaths.shipping],
+            ['Cancellations & refunds', helpPaths.returns],
+            ['Terms', helpPaths.terms],
+            ['Privacy', helpPaths.privacy],
+          ] as const
+        ).map(([title, href]) => (
+          <a
+            key={href}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-1 hover:underline"
+          >
+            {title}
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        ))}
+      </nav>
       <Button type="submit" disabled={busy || !selected || !(methods?.cod || methods?.online)}>
         {online && <LockKeyhole size={16} />}
         {busy ? 'Processing…' : online ? 'Pay now' : 'Place order'} · {money(total)}

@@ -28,6 +28,15 @@ test('mobile shopper selects a configuration and places a demo order', async ({ 
   await dialog.getByText(/Checkout/).click();
   await dialog.getByText('Continue as demo shopper').click();
   await checkoutAddress(dialog);
+  const policies = dialog.getByRole('navigation', { name: /Shopping policies/ });
+  await expect(policies.getByRole('link')).toHaveCount(4);
+  const [policy] = await Promise.all([
+    page.waitForEvent('popup'),
+    policies.getByRole('link', { name: /Cancellations/ }).click(),
+  ]);
+  await expect(policy.getByRole('heading', { level: 1 })).toHaveText('Cancellation and refunds');
+  await policy.close();
+  await expect(dialog).toContainText('Blue');
   await dialog.getByText(/Place order/).click();
   await expect(dialog).toContainText('Thanks for your order!');
 });
