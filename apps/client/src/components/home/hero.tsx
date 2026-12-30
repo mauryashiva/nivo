@@ -1,9 +1,9 @@
 import type { ProductCard } from '@nivo/types';
 import { Photo } from '@nivo/ui';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
 import { preload } from 'react-dom';
+import { Carousel } from '@/components/shared/carousel';
 
 const promotions = [
   {
@@ -22,59 +22,52 @@ const promotions = [
     id: 'bag',
   },
 ];
-export function Hero({ products }: { products: ProductCard[] }) {
-  const slides = promotions.filter((promotion) => products.some((p) => p.id === promotion.id));
-  const [index, setIndex] = useState(0);
-  const slide = slides[index] ?? slides[0];
-  const product = products.find((p) => p.id === slide?.id);
-  if (!slide || !product) return null;
-  const cover = product.image;
-  const useCampaign = cover === '/api/art/headphones.webp' && slide.id === 'headphones';
-  if (useCampaign) preload('/sound.webp', { as: 'image', fetchPriority: 'high' });
+export function Hero({ products, paused }: { products: ProductCard[]; paused: boolean }) {
+  const slides = promotions.flatMap((slide, position) => {
+    const product = products.find((p) => p.id === slide.id);
+    if (!product) return [];
+    const cover = product.image;
+    const useCampaign = cover === '/api/art/headphones.webp' && slide.id === 'headphones';
+    if (useCampaign) preload('/sound.webp', { as: 'image', fetchPriority: 'high' });
+    return [
+      {
+        id: slide.id,
+        title: slide.title,
+        render: (active: boolean, next: boolean) => (
+          <div className={`hero-panel slide-${position}`}>
+            {cover && !useCampaign && (
+              <Photo priority={active} eager={next} size="detail" className="campaign" src={cover} />
+            )}
+            <div className="hero-copy">
+              <div className="eyebrow">
+                <i />
+                {slide.label}
+              </div>
+              {active ? (
+                <h1 className="hero-title">{slide.title}</h1>
+              ) : (
+                <h2 className="hero-title">{slide.title}</h2>
+              )}
+              <p>
+                {product.brand} {product.name}
+              </p>
+              <Link className="btn" draggable={false} href={`/products/${slide.id}`}>
+                Shop now <ArrowRight size={18} />
+              </Link>
+            </div>
+          </div>
+        ),
+      },
+    ];
+  });
+  if (!slides.length) return null;
   return (
-    <section
-      aria-label="Featured collections"
-      aria-roledescription="carousel"
-      className={`hero slide-${promotions.indexOf(slide)}`}
-    >
-      {cover && !useCampaign && <Photo priority size="detail" className="campaign" src={cover} />}
-      <div key={slide.id} className="hero-copy" aria-live="polite">
-        <div className="eyebrow">
-          <i />
-          {slide.label}
-        </div>
-        <h1>{slide.title}</h1>
-        <p>
-          {product.brand} {product.name}
-        </p>
-        <Link className="btn" href={`/products/${slide.id}`}>
-          Shop now <ArrowRight size={18} />
-        </Link>
-      </div>
-      <div className="dots">
-        {slides.map((s, i) => (
-          <button
-            type="button"
-            key={s.id}
-            aria-label={`Show ${s.title}`}
-            aria-pressed={slide === s}
-            onClick={() => setIndex(i)}
-          />
-        ))}
-      </div>
-      <div className="arrows">
-        {[-1, 1].map((direction) => (
-          <button
-            type="button"
-            key={direction}
-            className="icon"
-            aria-label={direction < 0 ? 'Previous slide' : 'Next slide'}
-            onClick={() => setIndex((index + direction + slides.length) % slides.length)}
-          >
-            {direction === 1 ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
-          </button>
-        ))}
-      </div>
-    </section>
+    <Carousel
+      key={slides.map((s) => s.id).join('/')}
+      label="Featured collections"
+      className="hero"
+      slides={slides}
+      paused={paused}
+    />
   );
 }

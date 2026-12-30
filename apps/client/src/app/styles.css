@@ -192,33 +192,56 @@ body {
   accent-color: var(--accent);
 }
 .hero {
-  background: var(--banner-sky) url("/sound.webp") 50% center / cover no-repeat;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   border-radius: var(--radius-card);
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   color: var(--banner-ink);
   min-height: 215px;
+  isolation: isolate;
+}
+.carousel-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+}
+.carousel-track:active {
+  cursor: grabbing;
+}
+.carousel-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  display: grid;
+}
+.hero-panel {
+  background: var(--banner-sky) url("/sound.webp") 50% center / cover no-repeat;
+  position: relative;
   display: flex;
   align-items: center;
   isolation: isolate;
 }
-.hero:before {
+.hero-panel:before {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, var(--banner-sky) 10%, transparent 65%);
   z-index: -1;
 }
-.hero.slide-0:has(.campaign) {
+.hero-panel.slide-0:has(.campaign) {
   background: var(--banner-sky);
 }
-.hero.slide-1 {
+.hero-panel.slide-1 {
   background: var(--banner-mint);
 }
-.hero.slide-2 {
+.hero-panel.slide-2 {
   background: var(--banner-peach);
 }
-.hero:not(.slide-0):before {
+.hero-panel:not(.slide-0):before {
   display: none;
 }
 .campaign {
@@ -229,9 +252,8 @@ body {
   z-index: -1;
 }
 .hero-copy {
-  padding: 24px 0 38px 5.5%;
+  padding: 24px 0 46px 5.5%;
   width: 54%;
-  animation: enter var(--motion) ease-out;
 }
 .eyebrow {
   font-size: clamp(0.6rem, 0.88vw, 0.82rem);
@@ -249,7 +271,7 @@ body {
   background: var(--primary);
   border-radius: 50%;
 }
-.hero h1 {
+.hero-title {
   margin-top: 9px;
   font-size: clamp(1.78rem, 4.45vw, 4.65rem);
   line-height: 1.04;
@@ -275,31 +297,54 @@ body {
 .dots,
 .arrows {
   position: absolute;
+  z-index: 1;
   gap: 8px;
   align-items: center;
 }
 .dots {
   display: flex;
   left: 5.5%;
+  gap: 0;
   bottom: 3%;
 }
 .dots button {
-  height: 30px;
+  height: 32px;
+  width: 28px;
   display: grid;
   place-items: center;
 }
-.dots button:after {
-  content: "";
+.dots button > span {
   display: block;
   width: 7px;
   height: 7px;
-  background: var(--banner-ink);
-  opacity: 0.28;
+  background: color-mix(in srgb, var(--banner-ink) 28%, transparent);
   border-radius: 30px;
+  overflow: hidden;
 }
-.dots button[aria-pressed="true"]:after {
+.dots button[aria-pressed="true"] > span {
   width: 23px;
-  opacity: 1;
+}
+.dots button[aria-pressed="true"] > span:empty,
+.dots i {
+  background: var(--banner-ink);
+}
+.dots i {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  animation: carousel-progress linear forwards;
+}
+@keyframes carousel-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.dots .carousel-pause {
+  width: 32px;
+  color: var(--banner-ink);
 }
 .arrows {
   right: 2%;
@@ -490,11 +535,11 @@ body {
   z-index: 2;
 }
 @media (max-width: 599px) {
-  .hero {
+  .hero-panel {
     background-size: auto 100%;
     background-position: 48% center;
   }
-  .hero:before {
+  .hero-panel:before {
     background: linear-gradient(90deg, var(--banner-sky) 25%, transparent 65%);
   }
   .hero-copy p {
@@ -582,7 +627,7 @@ body {
     padding-top: 24px;
   }
   .hero-copy {
-    padding: 2% 0 3.4% 6%;
+    padding: 2% 0 max(3.4%, 48px) 6%;
   }
   .hero .btn {
     font-size: 15px;
@@ -590,7 +635,7 @@ body {
     gap: 18px;
     margin-top: clamp(16px, 2.1vw, 36px);
   }
-  .hero h1 {
+  .hero-title {
     margin-top: 1.2vw;
   }
   .hero-copy p {

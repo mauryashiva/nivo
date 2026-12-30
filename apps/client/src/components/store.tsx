@@ -274,7 +274,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
       <main className="wrap store-main">
         {home && (
           <>
-            <Hero products={products} />
+            <Hero products={products} paused={!!panel} />
             <section className="shelf">
               <div className="section-heading">
                 <h2>Shop by category</h2>

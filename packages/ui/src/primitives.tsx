@@ -27,12 +27,14 @@ export function Photo({
   alt = '',
   className = '',
   priority = false,
+  eager = false,
   size = 'thumb',
 }: {
   src: string;
   alt?: string;
   className?: string;
   priority?: boolean;
+  eager?: boolean;
   size?: keyof typeof sizes;
 }) {
   const [failed, setFailed] = useState('');
@@ -40,7 +42,7 @@ export function Photo({
   const source = src.startsWith('/api/art/') ? `${src}?v=${artVersion}` : src;
   return (
     <img
-      loading={priority ? 'eager' : 'lazy'}
+      loading={priority || eager ? 'eager' : 'lazy'}
       fetchPriority={priority ? 'high' : 'auto'}
       width="324"
       height="324"
