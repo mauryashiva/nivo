@@ -321,10 +321,10 @@ body {
   border-radius: 30px;
   overflow: hidden;
 }
-.dots button[aria-pressed="true"] > span {
+.dots button[aria-current="true"] > span {
   width: 23px;
 }
-.dots button[aria-pressed="true"] > span:empty,
+.dots button[aria-current="true"] > span:empty,
 .dots i {
   background: var(--banner-ink);
 }
@@ -341,10 +341,6 @@ body {
   to {
     transform: scaleX(1);
   }
-}
-.dots .carousel-pause {
-  width: 32px;
-  color: var(--banner-ink);
 }
 .arrows {
   right: 2%;

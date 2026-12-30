@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   type PointerEvent,
   type ReactNode,
@@ -218,29 +218,30 @@ export function Carousel({ label, slides, paused, className }: Props) {
       {multiple && (
         <>
           <div className="dots">
-            {slides.map((slide, i) => (
-              <button
-                type="button"
-                key={slide.id}
-                aria-label={`Show ${slide.title}`}
-                aria-pressed={i === index}
-                onClick={() => move(i, i === wrap(index - 1) && count > 2 ? -1 : 1)}
-              >
-                <span>
-                  {running && i === index && <i style={{ animationDuration: `${delay}ms` }} />}
-                </span>
-              </button>
-            ))}
-            {!reduced && (
-              <button
-                type="button"
-                className="carousel-pause"
-                aria-label={stopped ? 'Play slideshow' : 'Pause slideshow'}
-                onClick={() => setStopped(!stopped)}
-              >
-                {stopped ? <Play size={14} /> : <Pause size={14} />}
-              </button>
-            )}
+            {slides.map((slide, i) => {
+              const active = i === index;
+              const playback = active && !reduced;
+              const action = playback
+                ? stopped
+                  ? 'Play slideshow'
+                  : 'Pause slideshow'
+                : `Show ${slide.title}`;
+              return (
+                <button
+                  type="button"
+                  key={slide.id}
+                  aria-label={action}
+                  title={action}
+                  aria-current={active}
+                  onClick={() => {
+                    if (playback) setStopped((value) => !value);
+                    else if (!active) move(i, i === wrap(index - 1) && count > 2 ? -1 : 1);
+                  }}
+                >
+                  <span>{running && active && <i style={{ animationDuration: `${delay}ms` }} />}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="arrows">
             {[-1, 1].map((direction) => (

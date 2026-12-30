@@ -18,6 +18,29 @@ async function swipe(page: Page, x: number, y: number, dx: number, dy = 0) {
 
 test.describe('Touch navigation', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('the active dot toggles autoplay and other dots change slides without losing the pause', async ({
+    page,
+  }) => {
+    await page.goto(home);
+    const hero = banner(page);
+    const dots = hero.locator('.dots button');
+    const active = hero.locator('.dots button[aria-current="true"]');
+    const progress = hero.locator('.dots i');
+    await expect(progress).toBeVisible();
+    await expect(dots).toHaveCount(3);
+    await expect(hero.locator('.dots svg')).toHaveCount(0);
+    await expect(active).toHaveAccessibleName('Pause slideshow');
+    await active.tap();
+    await expect(active).toHaveAccessibleName('Play slideshow');
+    await expect(progress).toHaveCount(0);
+    await hero.getByRole('button', { name: 'Show Fresh steps.' }).tap();
+    await expect(hero.getByRole('heading')).toHaveText('Fresh steps.');
+    await expect(active).toHaveAccessibleName('Play slideshow');
+    await expect(progress).toHaveCount(0);
+    await active.tap();
+    await expect(progress).toHaveCSS('animation-duration', '5s');
+    await expect(hero.getByRole('heading')).toHaveText('Carry in style.', { timeout: 7500 });
+  });
   test('swiping over Shop now wraps the carousel, while a tap opens the selected product', async ({
     page,
   }) => {
@@ -87,8 +110,11 @@ test('autoplay pauses on hover, supports mouse drag and resumes after the intera
   await expect(heading).toHaveText('Sound, elevated.');
   await page.mouse.move(0, 0);
   await expect(progress).toHaveCount(0);
-  await hero.getByRole('button', { name: 'Play slideshow' }).click();
-  await page.mouse.move(0, 0);
+  await expect(hero.getByRole('button', { name: 'Play slideshow' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(hero.getByRole('button', { name: 'Pause slideshow' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
   await expect(progress).toHaveCount(1);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect(progress).toHaveCount(0);
