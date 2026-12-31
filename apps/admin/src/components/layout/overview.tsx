@@ -1,7 +1,7 @@
 import { catalogApi, friendlyError } from '@nivo/api-client';
 import type { AdminSummary, Category, Order } from '@nivo/types';
 import { adminPageSize, paymentLabel } from '@nivo/types/display';
-import { money } from '@nivo/ui';
+import { money, useVersions } from '@nivo/ui';
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin.api';
@@ -16,6 +16,10 @@ export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categ
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const revisions = useVersions();
+  const ordersVersion = section === 'Categories' ? undefined : revisions?.orders;
+  const staffVersion = section === 'Dashboard' ? revisions?.staff : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload on committed revisions
   useEffect(() => {
     let active = true;
     async function load() {
@@ -25,6 +29,7 @@ export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categ
       } else {
         const [data, receipts] = await Promise.all([adminApi.summary(), adminApi.orders(page)]);
         if (active) {
+          setError('');
           setSummary(data);
           setOrders(receipts);
         }
@@ -36,7 +41,7 @@ export function Overview({ section }: { section: 'Dashboard' | 'Orders' | 'Categ
     return () => {
       active = false;
     };
-  }, [section, page]);
+  }, [section, page, ordersVersion, staffVersion, revisions?.catalog]);
   return (
     <>
       <div className="page-title">

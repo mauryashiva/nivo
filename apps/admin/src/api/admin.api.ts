@@ -1,7 +1,7 @@
 import { ApiError, request } from '@nivo/api-client';
 import type { AdminDirectory, AdminSession, AdminSummary, AdminUser, Order } from '@nivo/types';
 
-// This module only runs in the admin tab. Retain setup and aggregate counts briefly.
+// This module only runs in the admin tab. Retain product setup briefly.
 // Session, order, user and payment reads never enter the cache.
 const pending = new Map<string, { expires: number; value: Promise<unknown> }>();
 export function clearAdminCache() {
@@ -17,7 +17,7 @@ export function adminRequest<T>(
     clearAdminCache();
     return send<T>(path, method, body, timeoutMs).finally(clearAdminCache);
   }
-  const ttl = path === 'products/setup' ? 60000 : path === 'summary' ? 10000 : 0;
+  const ttl = path === 'products/setup' ? 60000 : 0;
   if (!ttl) return send<T>(path, method, body, timeoutMs);
   const cached = pending.get(path);
   if (cached && cached.expires > Date.now()) return cached.value as Promise<T>;

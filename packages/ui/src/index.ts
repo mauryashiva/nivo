@@ -1,6 +1,7 @@
 export * from './account';
 export * from './appearance';
 export * from './gallery';
+export * from './live';
 export * from './matches-search';
 export * from './phone-field';
 export * from './primitives';

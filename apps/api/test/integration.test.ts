@@ -191,6 +191,12 @@ test('Nest with real PostgreSQL schema, scoped sessions, files and atomic orders
   });
   assert.equal(signed.status, 201);
   const admin = signed.headers.get('set-cookie')?.split(';')[0] ?? '';
+  const revisions = async (cookie: string) =>
+    (await (await call(cookie === admin ? 'admin/live' : 'live', 'GET', cookie)).json()).versions;
+  assert.equal((await call('admin/live', 'GET', buyer)).status, 401);
+  assert.deepEqual(Object.keys(await revisions('')).sort(), ['catalog', 'methods']);
+  assert.equal((await revisions(buyer)).staff, undefined);
+  assert.equal((await revisions(admin)).orders, '0');
   assert.match(admin, /^nivo-admin=.+\..+\..+$/);
   assert.equal(
     (await fetch(`${origin}/api/auth/logout`, { method: 'POST', headers: { cookie: admin } })).status,
@@ -212,11 +218,15 @@ test('Nest with real PostgreSQL schema, scoped sessions, files and atomic orders
   const invalid = { ...order, items: [...order.items, { variantId: 'shirt-1', quantity: 1, price: 1 }] };
   assert.equal((await call('orders', 'POST', other, order)).status, 409);
   assert.equal((await call('orders', 'POST', buyer, invalid)).status, 409);
+  assert.equal((await revisions(buyer)).orders, '0');
   const pair = [order, { ...order, key: randomUUID() }];
   const race = await Promise.all(pair.map((body) => call('orders', 'POST', buyer, body)));
   assert.deepEqual(race.map((r) => r.status).sort(), [201, 409]);
   const again = await call('orders', 'POST', buyer, pair[race.findIndex((r) => r.status === 201)]);
   assert.equal(again.status, 201);
+  assert.equal((await revisions(admin)).orders, '1');
+  assert.equal((await revisions(buyer)).orders, '1');
+  assert.equal((await revisions(other)).orders, '0');
   assert.equal(
     (await call(path, 'PATCH', buyer, { ...home, house: 'Flat 5', revision: 1 })).status,
     200,

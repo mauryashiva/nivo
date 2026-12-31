@@ -12,6 +12,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { artVersion } from '@nivo/types';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import { SocketUpdates } from '@/adapters/live/websocket';
 import { ProvidersModule } from '@/adapters/providers.module';
 import { ExceptionFilterHttp } from '@/common/exception.filter';
 import { artDirectory } from '@/config/art';
@@ -23,6 +24,8 @@ import { FilesController } from '@/modules/files/files.controller';
 import { StorageService } from '@/modules/files/storage.service';
 import { JobsController } from '@/modules/jobs/jobs.controller';
 import { JobsService } from '@/modules/jobs/jobs.service';
+import { LiveController } from '@/modules/live/live.controller';
+import { LiveService } from '@/modules/live/live.service';
 import { OrdersController } from '@/modules/orders/orders.controller';
 import { AdminPaymentsController, PaymentsController } from '@/modules/payments/payments.controller';
 import { PaymentsService } from '@/modules/payments/payments.service';
@@ -38,6 +41,7 @@ export async function createApp(settings: Settings) {
         ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
       ],
       controllers: [
+        LiveController,
         ProductsController,
         AdminAuthController,
         AdminController,
@@ -51,6 +55,8 @@ export async function createApp(settings: Settings) {
         FilesController,
       ],
       providers: [
+        SocketUpdates,
+        LiveService,
         CleanupService,
         JobsService,
         PaymentsService,
@@ -119,6 +125,7 @@ export async function createApp(settings: Settings) {
   app.use('/api/admin/products', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '48kb' }));
   app.useGlobalFilters(new ExceptionFilterHttp());
+  app.get(SocketUpdates).attach(app.getHttpServer());
   return app;
 }
 export async function serve(settings: Settings) {

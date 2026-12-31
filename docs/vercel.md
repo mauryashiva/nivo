@@ -2,6 +2,19 @@
 
 Use three Vercel projects connected to the same Git repository. The NestJS API runs as one Node.js function. Supabase continues to store the database, customer identities and files. Admin sign-in still uses Nivo's own JWTs.
 
+## Live updates
+
+Run the existing database migration command before deploying the API. The migration adds private revision counters and transactional triggers. It does not enable Supabase Realtime or require Redis. Use a database adapter implementing `VersionRepository` if you change engines. It must publish the same revisions atomically with the corresponding writes.
+
+Use [Fluid compute for WebSockets](https://vercel.com/docs/functions/websockets). Each frontend derives the public socket endpoint from its validated `API_ORIGIN` at build time. Allow direct WSS connections to that host in any additional browser or firewall policy. Keep `WEB_ORIGINS` and `ADMIN_ORIGINS` current. Rebuild both frontends if the API origin changes.
+
+1. A visible page reads `/api/live?connect=1` or `/api/admin/live?connect=1` through its existing same-origin proxy. Session cookies stay on the frontend origin.
+2. The browser connects to `/api/live/socket` on the API host and sends a signed 30-second ticket in the first frame. Never log that frame. The server sends only revision numbers. Order data is refetched using authenticated HTTPS.
+3. Each API instance with subscribers checks shared revisions in one batch every two seconds by default. Connections renew after two minutes or earlier if the platform disconnects them. The client reconciles missed changes with an HTTP snapshot and retries with backoff.
+4. To use HTTP alone set `REALTIME_PROVIDER=polling` on the API and redeploy. Defaults are five seconds for admins and ten for shoppers. Override intervals with the settings in `apps/api/.env.example`. Hidden tabs stop both transports and catch up when visible again.
+
+Verify the socket receives frames in both apps. A working page alone can indicate HTTP fallback. Use the disposable demo with `pnpm exec playwright test tests/live.spec.ts` to exercise ordering, fulfillment and a blocked socket.
+
 ## 1. Prepare the workspace
 
 - Choose Node.js 24.x for each project. Enable **Include source files outside of the Root Directory** for the shared pnpm packages. Use [Corepack](https://vercel.com/docs/package-managers) with `ENABLE_EXPERIMENTAL_COREPACK=1` to use the pnpm version pinned at the workspace root.

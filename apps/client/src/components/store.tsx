@@ -1,13 +1,22 @@
 'use client';
-import { catalogApi, friendlyError, ordersApi } from '@nivo/api-client';
+import { friendlyError, ordersApi } from '@nivo/api-client';
 import type { Order, OrderRequest, PaymentSession, Product, ProductCard } from '@nivo/types';
 import { paymentLabel } from '@nivo/types/display';
-import { Button, Dialog, LoadingRows, Login, money, Photo, useAccount } from '@nivo/ui';
+import {
+  Button,
+  Dialog,
+  LoadingRows,
+  Login,
+  money,
+  Photo,
+  useAccount,
+  useLiveConnection,
+} from '@nivo/ui';
 import { ArrowRight, CheckCircle2, Minus, Plus, Trash2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { paymentsApi } from '@/api/payments.api';
 import { refreshProducts } from '@/api/shopping.api';
 import { useAddresses } from '@/components/addresses/use-addresses';
@@ -62,31 +71,18 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
   const [pending, setPending] = useState<Order>();
   const checkoutBag = useRef(false);
   const [direct, buyDirect] = useState<Line>();
+  const versions = useLiveConnection('store', session ? (session.user?.id ?? 'guest') : undefined);
   useEffect(() => {
-    if (!catalog.version || panel) return;
-    let live = true;
-    async function check() {
-      if (document.hidden) return;
-      try {
-        const data = await catalogApi.version();
-        if (live && data.version !== catalog.version) router.refresh();
-      } catch {
-        /* Keep the current page during brief outages. */
-      }
-    }
-    const timer = setInterval(check, 30000);
-    window.addEventListener('focus', check);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      window.removeEventListener('focus', check);
-    };
-  }, [catalog.version, panel, router]);
+    // Wait for open dialogs to close before replacing server-rendered product data.
+    if (!panel && catalog.version && versions?.catalog && versions.catalog !== catalog.version)
+      router.refresh();
+  }, [catalog.version, versions?.catalog, panel, router]);
   const { bag, saved, pin } = shop;
   const [checking, setChecking] = useState(false);
   const listIds =
     panel === 'bag' ? bag.map((x) => x.productId) : panel === 'wishlist' ? saved.map((x) => x.id) : [];
   const lookup = JSON.stringify(listIds);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: update open bags and wishlists on inventory changes
   useEffect(() => {
     if (lookup === '[]') {
       setChecking(false);
@@ -126,7 +122,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
     return () => {
       cancelled = true;
     };
-  }, [lookup]);
+  }, [lookup, versions?.catalog]);
   const { products, categories, total } = catalog;
   const category = categories.find((c) => c.id === (product?.category ?? filter.category));
   const home = !product && !Object.values(filter).some(Boolean);
@@ -140,8 +136,10 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
       localStorage.removeItem('shopping');
     }
   }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear messages only on panel navigation
+  useEffect(() => setError(''), [panel]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh the active customer's order history
   useEffect(() => {
-    setError('');
     if (panel === 'account' && session?.user) {
       const current = session.user;
       let canceled = false;
@@ -157,7 +155,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
         canceled = true;
       };
     }
-  }, [panel, session]);
+  }, [panel, session, versions?.orders]);
   function update(changes: Partial<Shopping>) {
     const next = { ...shop, ...changes };
     setShop(next);
@@ -197,6 +195,31 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
     open('receipt');
     router.refresh();
   }
+  const paymentConfirmed = useEffectEvent((order: Order) => {
+    if (busy || panel !== 'payment' || pending?.id !== order.id) return;
+    setError('');
+    if (order.status === 'paid') complete(order);
+    else setPending(order);
+  });
+  const waitingFor =
+    panel === 'payment' && !busy && pending?.status === 'pending' ? pending.id : undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: also check for webhook confirmation after checkout closes
+  useEffect(() => {
+    if (!waitingFor || !session?.user) return;
+    let current = true;
+    ordersApi
+      .history()
+      .then((rows) => {
+        const order = rows.find((row) => row.id === waitingFor);
+        if (current && order && order.status !== 'pending') paymentConfirmed(order);
+      })
+      .catch(() => {
+        /* Keep the manual retry available when the network is down. */
+      });
+    return () => {
+      current = false;
+    };
+  }, [waitingFor, versions?.orders, session?.user]);
   async function onlinePayment(start: () => Promise<PaymentSession>) {
     setBusy(true);
     setError('');
@@ -563,6 +586,7 @@ export function Store({ catalog, product, filter, variant }: StoreProps) {
                   </>
                 ) : (
                   <Checkout
+                    methodsVersion={versions?.methods}
                     lines={direct ? [direct] : bag}
                     busy={busy}
                     submit={checkout}

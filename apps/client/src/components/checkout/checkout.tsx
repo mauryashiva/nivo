@@ -10,6 +10,7 @@ import { helpPaths } from '@/lib/help';
 import type { Line } from '@/types/store';
 
 export function Checkout({
+  methodsVersion,
   lines,
   book,
   manage,
@@ -17,6 +18,7 @@ export function Checkout({
   busy,
   submit,
 }: {
+  methodsVersion?: string;
   lines: Line[];
   book: AddressBookState;
   manage: () => void;
@@ -27,6 +29,7 @@ export function Checkout({
   const [methods, setMethods] = useState<Awaited<ReturnType<typeof paymentsApi.methods>>>();
   const [online, select] = useState(false);
   const [error, fail] = useState('');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload when payment availability changes
   useEffect(() => {
     let active = true;
     paymentsApi
@@ -34,7 +37,7 @@ export function Checkout({
       .then((result) => {
         if (active) {
           setMethods(result);
-          select(!result.cod && result.online);
+          select((previous) => result.online && (previous || !result.cod));
         }
       })
       .catch((e) => {
@@ -43,7 +46,7 @@ export function Checkout({
     return () => {
       active = false;
     };
-  }, []);
+  }, [methodsVersion]);
   const { selected } = book;
   const total = lines.reduce((sum, l) => sum + l.quantity * l.variant.price, 0);
   return (

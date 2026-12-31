@@ -95,7 +95,7 @@ importers:
         version: 2.121.0
       '@vercel/functions':
         specifier: 4.0.8
-        version: 4.0.8
+        version: 4.0.8(ws@8.23.4)
       cookie:
         specifier: ^1.1.1
         version: 1.1.1
@@ -123,6 +123,9 @@ importers:
       sharp:
         specifier: 0.34.5
         version: 0.34.5
+      ws:
+        specifier: 8.23.4
+        version: 8.23.4
       zod:
         specifier: ^4.2.0
         version: 4.6.7
@@ -136,6 +139,9 @@ importers:
       '@types/pg':
         specifier: ^8.16.0
         version: 8.23.1
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
       tsc-alias:
         specifier: ^1.8.16
         version: 1.9.12
@@ -1164,6 +1170,9 @@ packages:
   '@types/serve-static@2.2.0':
     resolution: {integrity: sha512-8mam4H1NHLtu7nmtalF7eyBH14QyOASmcxHhSfEoRyr0nP/YdoesEtU+uSRvMe96TW/HPTtkoKqQLl53N7UXMQ==}
 
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+
   '@vercel/cli-config@0.6.4':
     resolution: {integrity: sha512-uzzTXQs08K3hrLRXQyk1d2D/5vc8+X4huEpi+p1q4kOka815Cruj2cuaQYeRqTOoxGSU6Vyzl7qTgEWq160g/Q==}
 
@@ -2053,6 +2062,18 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xdg-app-paths@5.1.0:
     resolution: {integrity: sha512-RAQ3WkPf4KTU1A8RtFx3gWywzVKe00tfOPFfl2NDGqbIFENQO4kqAJp7mhQjNj/33W5x5hiWWUdyfPq/5SU3QA==}
     engines: {node: '>=6'}
@@ -2726,6 +2747,10 @@ snapshots:
       '@types/http-errors': 2.0.5
       '@types/node': 24.19.5
 
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.19.5
+
   '@vercel/cli-config@0.6.4':
     dependencies:
       xdg-app-paths: 5.1.0
@@ -2735,9 +2760,11 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@4.0.8':
+  '@vercel/functions@4.0.8(ws@8.23.4)':
     dependencies:
       '@vercel/oidc': 6.0.8
+    optionalDependencies:
+      ws: 8.23.4
 
   '@vercel/oidc@6.0.8':
     dependencies:
@@ -3656,6 +3683,8 @@ snapshots:
       isexe: 2.0.0
 
   wrappy@1.0.2: {}
+
+  ws@8.23.4: {}
 
   xdg-app-paths@5.1.0:
     dependencies:

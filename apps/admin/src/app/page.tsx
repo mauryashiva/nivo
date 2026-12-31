@@ -1,7 +1,7 @@
 'use client';
 import { friendlyError } from '@nivo/api-client';
 import type { AdminSession, AdminUser } from '@nivo/types';
-import { Button, LoadingRows } from '@nivo/ui';
+import { Button, LiveContext, LoadingRows, useLiveConnection } from '@nivo/ui';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminApi, clearAdminCache } from '@/api/admin.api';
@@ -98,6 +98,7 @@ export default function Page() {
       notice(friendlyError(e));
     }
   }
+  const versions = useLiveConnection('admin', session?.user?.id);
   if (!session?.user)
     return <Access session={session} onLogin={update} refresh={refresh} notice={message} />;
   const user = session.user;
@@ -106,71 +107,73 @@ export default function Page() {
       <Navigation current={page} open={open} close={() => show(false)} logout={logout} />
       <div className="min-w-0">
         <AdminHeader user={user} onMenu={() => show(true)} />
-        <main className="content">
-          {message && (
-            <p role="alert" className="mb-4">
-              {message}
-            </p>
-          )}
-          {page === 'Users' ? (
-            <Users me={user} onEdit={update} />
-          ) : page === 'Products' ? (
-            <ProductWorkspace />
-          ) : page === 'Payments' || page === 'Refunds' ? (
-            <PaymentList key={page} refunds={page === 'Refunds'} />
-          ) : page === 'Settings' ? (
-            <>
-              <div className="page-title">
-                <h1>Settings</h1>
-              </div>
-              <div className="grid gap-4 max-w-xl">
-                <PaymentSettings />
-                <section className="panel p-6">
-                  <h2 className="text-lg mb-3">Your account</h2>
-                  <b>
-                    {user.firstName} {user.lastName}
-                  </b>
-                  <p className="muted">
-                    @{user.username} · {user.email}
-                  </p>
-                  <div className="flex flex-wrap gap-4 mt-4">
-                    <a className="link" href="#Users">
-                      Manage users
-                    </a>
-                    <a className="link" href="#Change%20password">
-                      Change password
-                    </a>
-                  </div>
+        <LiveContext value={versions}>
+          <main className="content">
+            {message && (
+              <p role="alert" className="mb-4">
+                {message}
+              </p>
+            )}
+            {page === 'Users' ? (
+              <Users me={user} onEdit={update} />
+            ) : page === 'Products' ? (
+              <ProductWorkspace />
+            ) : page === 'Payments' || page === 'Refunds' ? (
+              <PaymentList key={page} refunds={page === 'Refunds'} />
+            ) : page === 'Settings' ? (
+              <>
+                <div className="page-title">
+                  <h1>Settings</h1>
+                </div>
+                <div className="grid gap-4 max-w-xl">
+                  <PaymentSettings />
+                  <section className="panel p-6">
+                    <h2 className="text-lg mb-3">Your account</h2>
+                    <b>
+                      {user.firstName} {user.lastName}
+                    </b>
+                    <p className="muted">
+                      @{user.username} · {user.email}
+                    </p>
+                    <div className="flex flex-wrap gap-4 mt-4">
+                      <a className="link" href="#Users">
+                        Manage users
+                      </a>
+                      <a className="link" href="#Change%20password">
+                        Change password
+                      </a>
+                    </div>
+                  </section>
+                  <Button className="ghost justify-self-start" onClick={logout}>
+                    Sign out
+                  </Button>
+                </div>
+              </>
+            ) : page === 'Change password' ? (
+              <>
+                <div className="page-title">
+                  <h1>Change password</h1>
+                </div>
+                <section className="panel max-w-md p-6">
+                  <AdminForm
+                    schema="adminChange"
+                    submit="Change password"
+                    save={async (data) => {
+                      await adminApi.change(data);
+                      end('Password changed. Sign in again.');
+                    }}
+                  >
+                    <p className="muted">Changing your password signs you out on every device.</p>
+                    <PasswordField current label="Current password" name="currentPassword" />
+                    <PasswordPair />
+                  </AdminForm>
                 </section>
-                <Button className="ghost justify-self-start" onClick={logout}>
-                  Sign out
-                </Button>
-              </div>
-            </>
-          ) : page === 'Change password' ? (
-            <>
-              <div className="page-title">
-                <h1>Change password</h1>
-              </div>
-              <section className="panel max-w-md p-6">
-                <AdminForm
-                  schema="adminChange"
-                  submit="Change password"
-                  save={async (data) => {
-                    await adminApi.change(data);
-                    end('Password changed. Sign in again.');
-                  }}
-                >
-                  <p className="muted">Changing your password signs you out on every device.</p>
-                  <PasswordField current label="Current password" name="currentPassword" />
-                  <PasswordPair />
-                </AdminForm>
-              </section>
-            </>
-          ) : (
-            <Overview key={page} section={page} />
-          )}
-        </main>
+              </>
+            ) : (
+              <Overview key={page} section={page} />
+            )}
+          </main>
+        </LiveContext>
       </div>
     </div>
   );

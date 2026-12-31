@@ -41,6 +41,9 @@ test('mobile shopper selects a configuration and places a demo order', async ({ 
   await expect(dialog).toContainText('Thanks for your order!');
 });
 test('admin can change the price and image shown to a shopper', async ({ page }) => {
+  const shopper = await page.context().newPage();
+  await shopper.goto(`${client}/products/phone`);
+  await expect(shopper.getByAltText('S1 Pro 5G')).toBeVisible();
   await page.goto(admin);
   await page.getByText('Continue as demo admin').click();
   await page.getByRole('navigation').getByRole('link', { name: 'Products' }).click();
@@ -54,9 +57,8 @@ test('admin can change the price and image shown to a shopper', async ({ page })
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('₹24,567').first()).toBeVisible();
   await page.screenshot({ path: '.local/inventory.png' });
-  await page.goto(`${client}/products/phone`);
-  await expect(page.getByText('₹24,567', { exact: true }).first()).toBeVisible();
-  await expect(page.getByAltText('S1 Pro 5G')).toHaveAttribute('src', /api\/files/);
+  await expect(shopper.getByText('₹24,567', { exact: true }).first()).toBeVisible({ timeout: 15000 });
+  await expect(shopper.getByAltText('S1 Pro 5G')).toHaveAttribute('src', /api\/files/);
 });
 test('search, theme persistence and no page-level horizontal overflow', async ({ page }) => {
   await page.goto(client);

@@ -10,6 +10,8 @@ export function webConfig() {
   )
     throw new Error('Invalid API_ORIGIN');
   return {
+    // Connect directly to the API for upgrades. Session cookies stay on the Next origin.
+    env: { NEXT_PUBLIC_SOCKET_ORIGIN: target.origin.replace(/^http/, 'ws') },
     poweredByHeader: false,
     devIndicators: false,
     transpilePackages: ['@nivo/ui', '@nivo/api-client'],

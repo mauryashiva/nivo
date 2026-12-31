@@ -1,4 +1,6 @@
 import type { Catalog, Credentials, Order, OrderRequest, Product, Session, User } from '@nivo/types';
+
+export { watchVersions } from './live';
 export class ApiError extends Error {
   constructor(
     readonly status: number,

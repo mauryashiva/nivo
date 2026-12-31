@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { ProductAction, ProductPage, ProductRow, ProductSetup } from '@nivo/types';
-import { Button, Dialog, LoadingRows, money, Photo, SearchSelect } from '@nivo/ui';
+import { Button, Dialog, LoadingRows, money, Photo, SearchSelect, useVersions } from '@nivo/ui';
 import {
   Archive,
   Copy,
@@ -30,6 +30,7 @@ export function CatalogList({ setup }: { setup: ProductSetup }) {
   const [action, ask] = useState<ProductAction['action']>();
   const [busy, setBusy] = useState(false);
   const [version, reload] = useState(0);
+  const revision = useVersions()?.catalog;
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh after a write
   useEffect(() => {
     let active = true;
@@ -56,7 +57,7 @@ export function CatalogList({ setup }: { setup: ProductSetup }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [q, category, status, page, version]);
+  }, [q, category, status, page, version, revision]);
   function close() {
     show(undefined);
     ask(undefined);

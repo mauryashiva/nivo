@@ -56,10 +56,16 @@ test.describe('Touch navigation', () => {
     await expect(page).toHaveURL(`${home}/`);
     await expect(hero.locator('.dots i')).toHaveCSS('animation-duration', '5s');
     await expect(hero.getByRole('heading')).toBeInViewport({ ratio: 0.99 });
+    await expect(shop).toBeInViewport({ ratio: 0.99 });
     await swipe(page, 280, box.y, -160);
     await expect(shop).toHaveAttribute('href', '/products/headphones');
+    // The link changes before the incoming panel finishes moving under the finger.
+    await hero.getByRole('article').evaluate(async (panel) => {
+      await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+    });
+    await expect(shop).toBeInViewport({ ratio: 0.99 });
     await shop.tap();
-    await expect(page).toHaveURL(/products\/headphones/);
+    await expect(page).toHaveURL(/products\/headphones/, { timeout: 12000 });
   });
   test('vertical swipes scroll the page and reduced motion leaves manual controls available', async ({
     page,

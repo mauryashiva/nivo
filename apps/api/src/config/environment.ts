@@ -14,6 +14,10 @@ const adminAuth = z.object({
   ADMIN_JWT_TTL_SECONDS: integer(86400),
 });
 const core = z.object({
+  REALTIME_PROVIDER: z.enum(['websocket', 'polling']).default('websocket'),
+  REALTIME_TICK_MS: z.coerce.number().int().min(1000).max(10000).default(2000),
+  REALTIME_ADMIN_POLL_MS: z.coerce.number().int().min(3000).max(60000).default(5000),
+  REALTIME_CUSTOMER_POLL_MS: z.coerce.number().int().min(3000).max(60000).default(10000),
   COD_ENABLED: z.stringbool().default(true),
   ONLINE_PAYMENT_ENABLED: z.stringbool().default(false),
   PAYMENT_HOLD_MINUTES: integer(60).default(15),

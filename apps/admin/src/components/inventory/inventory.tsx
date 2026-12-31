@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { Catalog } from '@nivo/types';
-import { Button, LoadingRows, money, Photo } from '@nivo/ui';
+import { Button, LoadingRows, money, Photo, useVersions } from '@nivo/ui';
 import { ArrowLeft, ArrowRight, Boxes, Layers, PackageSearch, Pencil, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { inventoryApi } from '@/api/inventory.api';
@@ -15,6 +15,7 @@ export function Inventory() {
   const [selected, select] = useState<Selection>();
   const [version, refresh] = useState(0);
   const [low, setLow] = useState(false);
+  const revision = useVersions()?.catalog;
   // biome-ignore lint/correctness/useExhaustiveDependencies: version reloads the current page after a mutation
   useEffect(() => {
     let active = true;
@@ -36,7 +37,7 @@ export function Inventory() {
       active = false;
       clearTimeout(timer);
     };
-  }, [q, page, version]);
+  }, [q, page, version, revision]);
   const variants = catalog?.products.flatMap((p) => p.variants) ?? [];
   const lowCount = variants.filter((v) => v.stock <= 5).length;
   return (

@@ -128,8 +128,13 @@ test('online checkout authenticates captures, handles replay, late payments, ref
     });
   };
   assert.equal((await send(false)).status, 401);
+  const buyerVersion = async () => (await (await call('live', undefined, buyer)).json()).versions.orders;
+  const beforeCapture = await buyerVersion();
   assert.equal((await send()).status, 201);
+  const captured = await buyerVersion();
+  assert.notEqual(captured, beforeCapture);
   assert.equal((await send()).status, 201);
+  assert.equal(await buyerVersion(), captured);
   assert.equal((await (await verify()).json()).order.status, 'paid');
   const refund = { id: randomUUID(), paymentId: 'pay_1', amount: 500 };
   assert.equal((await call('admin/payments/refund', refund, buyer)).status, 401);

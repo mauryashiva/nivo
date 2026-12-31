@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { Methods, Transaction } from '@nivo/types';
-import { Button, Dialog, money } from '@nivo/ui';
+import { Button, Dialog, money, useVersions } from '@nivo/ui';
 import { useEffect, useState } from 'react';
 import { paymentsApi } from '@/api/payments.api';
 
@@ -8,12 +8,23 @@ export function PaymentSettings() {
   const [methods, set] = useState<Methods>();
   const [busy, saving] = useState(false);
   const [error, fail] = useState('');
+  const methodsVersion = useVersions()?.methods;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload when checkout settings change
   useEffect(() => {
+    let current = true;
+    if (busy) return;
     paymentsApi
       .methods()
-      .then(set)
-      .catch((e) => fail(friendlyError(e)));
-  }, []);
+      .then((result) => {
+        if (current) set(result);
+      })
+      .catch((e) => {
+        if (current) fail(friendlyError(e));
+      });
+    return () => {
+      current = false;
+    };
+  }, [methodsVersion, busy]);
   async function toggle(method: 'cod' | 'online') {
     if (!methods) return;
     const next = { ...methods, [method]: !methods[method] };
@@ -75,11 +86,12 @@ export function PaymentList({ refunds }: { refunds: boolean }) {
   const [selected, select] = useState<{ item: Transaction; id: string }>();
   const [busy, save] = useState(false);
   const [error, fail] = useState('');
+  const versions = useVersions();
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload after a refund or manual refresh
   useEffect(() => {
     let current = true;
     fail('');
-    show(undefined);
+
     paymentsApi
       .list(page, refunds)
       .then((result) => {
@@ -91,7 +103,7 @@ export function PaymentList({ refunds }: { refunds: boolean }) {
     return () => {
       current = false;
     };
-  }, [page, refunds, version]);
+  }, [page, refunds, version, versions?.payments, versions?.orders]);
   const reload = () => refresh((v) => v + 1);
   return (
     <>
@@ -156,12 +168,24 @@ export function PaymentList({ refunds }: { refunds: boolean }) {
       </section>
       <div className="flex gap-4 justify-end mt-4">
         {page > 1 && (
-          <Button className="ghost" onClick={() => move(page - 1)}>
+          <Button
+            className="ghost"
+            onClick={() => {
+              show(undefined);
+              move(page - 1);
+            }}
+          >
             Previous
           </Button>
         )}
         {items?.length === 20 && (
-          <Button className="ghost" onClick={() => move(page + 1)}>
+          <Button
+            className="ghost"
+            onClick={() => {
+              show(undefined);
+              move(page + 1);
+            }}
+          >
             Next
           </Button>
         )}

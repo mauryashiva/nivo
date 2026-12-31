@@ -1,6 +1,6 @@
 import { friendlyError } from '@nivo/api-client';
 import type { AdminDirectory, AdminUser } from '@nivo/types';
-import { Button, Dialog, LoadingRows } from '@nivo/ui';
+import { Button, Dialog, LoadingRows, useVersions } from '@nivo/ui';
 import { Check, Copy, KeyRound, MailPlus, Pencil, Plus, Power, Search, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { adminApi } from '@/api/admin.api';
@@ -22,6 +22,7 @@ export function Users({ me, onEdit }: { me: AdminUser; onEdit: (user: AdminUser)
   const [busy, setBusy] = useState(false);
   const [copied, copy] = useState(false);
   const enabled = directory?.signup ?? false;
+  const revision = useVersions()?.staff;
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh after a write
   useEffect(() => {
     let active = true;
@@ -42,7 +43,7 @@ export function Users({ me, onEdit }: { me: AdminUser; onEdit: (user: AdminUser)
       active = false;
       clearTimeout(timer);
     };
-  }, [query, page, version]);
+  }, [query, page, version, revision]);
   function close() {
     setAction(undefined);
     fail('');

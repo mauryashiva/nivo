@@ -8,6 +8,7 @@ import { Operations } from '@/adapters/database/postgres/operations.repository';
 import { Payments } from '@/adapters/database/postgres/payments.repository';
 import { Products } from '@/adapters/database/postgres/products.repository';
 import { Accounts, Assets, Catalog, Orders } from '@/adapters/database/postgres/repositories';
+import { Versions } from '@/adapters/database/postgres/versions.repository';
 import { DemoIdentity, MemoryStorage } from '@/adapters/demo';
 import { RazorpayGateway } from '@/adapters/payments/razorpay';
 import { LocalStorage } from '@/adapters/storage/local';
@@ -17,6 +18,7 @@ import { AddressRepository } from '@/modules/addresses/address.port';
 import { AdminRepository, AdminTokens } from '@/modules/admin/admin.ports';
 import { ProductRepository } from '@/modules/catalog/products.port';
 import { JobLeases, UploadTickets } from '@/modules/jobs/jobs.port';
+import { VersionRepository } from '@/modules/live/live.port';
 import { PaymentGateway, PaymentRepository } from '@/modules/payments/payments.port';
 import {
   AccountRepository,
@@ -45,6 +47,7 @@ async function database({ db, vercel, serverless }: Settings) {
   }
   return Object.assign(connection, {
     products: new Products(connection),
+    versions: new Versions(connection),
     admins: new Admins(connection),
     accounts: new Accounts(connection),
     addresses: new Addresses(connection),
@@ -100,6 +103,7 @@ export class ProvidersModule {
         },
         { provide: PaymentRepository, useFactory: (db: Repositories) => db.payments, inject: [DRIVER] },
         { provide: DRIVER, useFactory: database, inject: [SETTINGS] },
+        { provide: VersionRepository, useFactory: (db: Repositories) => db.versions, inject: [DRIVER] },
         { provide: JobLeases, useFactory: (db: Repositories) => db.operations, inject: [DRIVER] },
         { provide: UploadTickets, useFactory: (db: Repositories) => db.operations, inject: [DRIVER] },
         { provide: AdminTokens, useFactory: adminProvider, inject: [SETTINGS] },
@@ -114,6 +118,7 @@ export class ProvidersModule {
         { provide: OrderRepository, useFactory: (db: Repositories) => db.orders, inject: [DRIVER] },
       ],
       exports: [
+        VersionRepository,
         JobLeases,
         UploadTickets,
         PaymentGateway,
