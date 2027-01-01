@@ -1,12 +1,13 @@
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { topics } from '@/components/help/topics';
+import { pageMetadata } from '@/config/metadata';
 
-export const metadata = {
-  title: 'Help centre',
-  description:
-    'Get help with Nivo orders, delivery, cancellations and refunds, or read our store policies.',
-};
+export const metadata = pageMetadata(
+  '/help',
+  'Help centre',
+  'Get help with Nivo orders, delivery, cancellations and refunds, or read our store policies.',
+);
 
 export default function HelpPage() {
   return (

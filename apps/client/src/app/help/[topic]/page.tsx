@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { articles } from '@/components/help/articles';
 import { findTopic, topics } from '@/components/help/topics';
+import { pageMetadata } from '@/config/metadata';
 import { helpPaths } from '@/lib/help';
 
 type Props = { params: Promise<{ topic: string }> };
@@ -19,8 +20,8 @@ async function readTopic({ params }: Props) {
 }
 
 export async function generateMetadata(props: Props) {
-  const { title, description } = await readTopic(props);
-  return { title, description };
+  const { href, title, description } = await readTopic(props);
+  return pageMetadata(href, title, description);
 }
 
 export default async function TopicPage(props: Props) {

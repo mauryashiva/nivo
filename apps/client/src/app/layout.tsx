@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import '@fontsource-variable/manrope';
 import '@nivo/theme/globals.css';
 import './styles.css';
-export const metadata = {
-  title: { default: 'Nivo • Everyday essentials', template: '%s | Nivo' },
-  description: 'Explore electronics, fashion, homeware and more at Nivo.',
-};
+import { rootMetadata } from '@/config/metadata';
+
+export const metadata = rootMetadata;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-IN">

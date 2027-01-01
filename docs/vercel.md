@@ -65,6 +65,7 @@ ADMIN_AUTH_PROVIDER=custom-jwt
 - Generate a separate `CRON_SECRET` locally with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Save it as a sensitive API variable. Never put this value in a URL or frontend setting. Redeploy after rotating it.
 - For cash on delivery only, set `COD_ENABLED=true` and `ONLINE_PAYMENT_ENABLED=false`. For live online checkout, follow [Razorpay setup](payments.md) and use the API project's direct URL ending in `/api/payments/webhook`. Production rejects test keys. Confirm webhook delivery and automatic capture before accepting orders. Settle pending transactions before disabling an active gateway.
 - In **both Next.js projects**, set `API_ORIGIN=https://api.example.com` without a path or trailing slash. In **admin** also set `NEXT_PUBLIC_STOREFRONT_URL=https://shop.example.com`. Browser calls use the existing same-origin rewrites. Rebuild both frontends after changing origins.
+- In **client**, canonical links and social previews default to `https://nivo-client.vercel.app`. When switching domains, set `STOREFRONT_URL` to the public HTTPS storefront origin and rebuild the client.
 
 ## 4. Deploy and verify
 
