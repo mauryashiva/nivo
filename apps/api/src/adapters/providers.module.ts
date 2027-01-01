@@ -65,10 +65,10 @@ export function adminProvider({ admin }: Settings) {
       return new AdminJwt(admin.ADMIN_JWT_SECRET);
   }
 }
-export function authProvider({ identity }: Settings) {
+export function authProvider({ identity, CLIENT_URL }: Settings) {
   switch (identity.AUTH_PROVIDER) {
     case 'supabase':
-      return new SupabaseIdentity(identity.SUPABASE_URL, identity.SUPABASE_PUBLISHABLE_KEY);
+      return new SupabaseIdentity(identity.SUPABASE_URL, identity.SUPABASE_PUBLISHABLE_KEY, CLIENT_URL);
     case 'demo':
       return new DemoIdentity();
   }

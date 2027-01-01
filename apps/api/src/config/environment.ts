@@ -26,6 +26,7 @@ const core = z.object({
   PORT: integer(65535),
   WEB_ORIGINS: origins,
   ADMIN_ORIGINS: origins,
+  CLIENT_URL: serviceUrl.optional(),
   SESSION_TTL_SECONDS: integer(86400),
   UPLOAD_MAX_BYTES: integer(52428800),
 });
@@ -135,6 +136,15 @@ export function validate(env: NodeJS.ProcessEnv, demo = false) {
   );
   if (app.ADMIN_ORIGINS.some((url) => !app.WEB_ORIGINS.includes(url)))
     throw new Error('ADMIN_ORIGINS must be included in WEB_ORIGINS');
+  // Only configured storefront origins can receive signup confirmations.
+  const storefronts = app.WEB_ORIGINS.filter((origin) => {
+    if (app.ADMIN_ORIGINS.includes(origin)) return false;
+    if (app.NODE_ENV !== 'production') return true;
+    const { hostname } = new URL(origin);
+    return !/^(?:localhost|.*\.localhost|127\..*|\[::1\])$/i.test(hostname);
+  });
+  if (app.CLIENT_URL && !storefronts.includes(app.CLIENT_URL))
+    throw new Error('Invalid CLIENT_URL. Use a customer origin from WEB_ORIGINS.');
   const dev = [
     db.DATABASE_PROVIDER === 'embedded',
     identity.AUTH_PROVIDER === 'demo',
@@ -158,6 +168,7 @@ export function validate(env: NodeJS.ProcessEnv, demo = false) {
     throw new Error('Production requires TLS');
   return {
     ...app,
+    CLIENT_URL: app.CLIENT_URL ?? storefronts[0],
     admin,
     db,
     identity,

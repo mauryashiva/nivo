@@ -22,6 +22,7 @@ async function roundTrip(storage: ObjectStorage) {
 }
 test('local disk and Supabase storage use the same contract, auth uses only the publishable key', async (t) => {
   const files = new Map<string, Buffer>();
+  const redirects: (string | null)[] = [];
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -30,6 +31,11 @@ test('local disk and Supabase storage use the same contract, auth uses only the 
     const secret = req.headers.apikey;
     res.setHeader('content-type', 'application/json');
     if (url.pathname.startsWith('/auth/v1/') && secret === 'public-test') {
+      if (url.pathname === '/auth/v1/signup') {
+        redirects.push(url.searchParams.get('redirect_to'));
+        res.end(JSON.stringify({ id: 'new-shopper', email: 'shopper@example.test' }));
+        return;
+      }
       if (url.pathname === '/auth/v1/logout') {
         res.writeHead(204);
         res.end();
@@ -101,6 +107,16 @@ test('local disk and Supabase storage use the same contract, auth uses only the 
     SUPABASE_STORAGE_BUCKET: 'products',
   };
   const settings = validate(env);
+  const signup = { email: 'shopper@example.test', password: randomUUID() };
+  const localStore = 'http://127.0.0.1:3000';
+  const shop = 'https://shop.example.test';
+  const origins = {
+    WEB_ORIGINS: `https://admin.example.test,${shop}`,
+    ADMIN_ORIGINS: 'https://admin.example.test',
+  };
+  await authProvider(validate({ ...env, CLIENT_URL: localStore })).register(signup);
+  await authProvider(validate({ ...env, ...origins })).register(signup);
+  assert.deepEqual(redirects, [localStore, shop]);
   const user = await authProvider(settings).signIn({
     email: 'shopper@example.test',
     password: randomUUID(),

@@ -40,6 +40,29 @@ test('Vercel selects serverless automatically and requires secure production set
     CRON_SECRET: secret,
   };
   assert.equal(validate(config).serverless, true);
+  const shop = 'https://shop.example.test';
+  const branded = 'https://brand.example.test';
+  const storefront = { ...config, WEB_ORIGINS: `${config.ADMIN_ORIGINS},${shop},${branded}` };
+  assert.equal(validate(storefront).CLIENT_URL, shop);
+  assert.equal(validate({ ...storefront, CLIENT_URL: branded }).CLIENT_URL, branded);
+  for (const target of [
+    config.ADMIN_ORIGINS,
+    'https://other.example.test',
+    `${shop}/login`,
+    'http://localhost:3000',
+  ]) {
+    assert.throws(() => validate({ ...storefront, CLIENT_URL: target }), /CLIENT_URL/);
+  }
+  const loopback = 'https://127.0.0.1:3000';
+  assert.throws(
+    () =>
+      validate({
+        ...storefront,
+        WEB_ORIGINS: `${storefront.WEB_ORIGINS},${loopback}`,
+        CLIENT_URL: loopback,
+      }),
+    /CLIENT_URL/,
+  );
   const session =
     'postgres://app.example:encoded%40pass@aws-1-eu-west-1.pooler.supabase.com:5432/postgres';
   const transaction = session.replace(':5432', ':6543');

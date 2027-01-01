@@ -48,6 +48,7 @@ Use [apps/api/.env.example](../apps/api/.env.example) for the complete list of b
 NODE_ENV=production
 API_RUNTIME=serverless
 WEB_ORIGINS=https://shop.example.com,https://admin.example.com
+CLIENT_URL=https://shop.example.com
 ADMIN_ORIGINS=https://admin.example.com
 DATABASE_PROVIDER=supabase
 DATABASE_TLS=true
@@ -60,6 +61,7 @@ ADMIN_AUTH_PROVIDER=custom-jwt
 - Use a limited `DATABASE_URL` from the [Supabase transaction pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) for runtime traffic. Keep the pool small per instance and monitor connections. Use the session pooler or direct connection for migrations.
 - With `DATABASE_PROVIDER=supabase`, serverless runtime URLs at `*.pooler.supabase.com:5432` automatically use transaction pooling on port 6543. Use `SUPABASE_POOL_MODE=session` only if a session-based feature requires it. The application uses unnamed queries and transaction-local settings. Local servers and migrations retain their configured URLs.
 - Add the existing Supabase URL, publishable key, secret key and private bucket. Set the bucket file size limit to match `UPLOAD_MAX_BYTES`. Keep the session and admin lifetimes, admin JWT secret and upload limit from the API environment.
+- Set the API's `CLIENT_URL` to the exact HTTPS storefront origin without a trailing slash. Include it in `WEB_ORIGINS` and exclude it from `ADMIN_ORIGINS`. Existing deployments default to the first eligible storefront in `WEB_ORIGINS`. In [Supabase Auth URL Configuration](https://supabase.com/docs/guides/auth/redirect-urls), set the production Site URL and allow each storefront redirect, including the local development origin if needed. Signup confirmations return to the storefront for sign-in. Request a fresh confirmation when testing a URL change.
 - Generate a separate `CRON_SECRET` locally with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Save it as a sensitive API variable. Never put this value in a URL or frontend setting. Redeploy after rotating it.
 - For cash on delivery only, set `COD_ENABLED=true` and `ONLINE_PAYMENT_ENABLED=false`. For live online checkout, follow [Razorpay setup](payments.md) and use the API project's direct URL ending in `/api/payments/webhook`. Production rejects test keys. Confirm webhook delivery and automatic capture before accepting orders. Settle pending transactions before disabling an active gateway.
 - In **both Next.js projects**, set `API_ORIGIN=https://api.example.com` without a path or trailing slash. In **admin** also set `NEXT_PUBLIC_STOREFRONT_URL=https://shop.example.com`. Browser calls use the existing same-origin rewrites. Rebuild both frontends after changing origins.
